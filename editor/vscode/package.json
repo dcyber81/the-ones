@@ -1,0 +1,44 @@
+{
+    "activationEvents": [
+        "onLanguage:theones"
+    ],
+    "categories": [
+        "Programming Languages"
+    ],
+    "contributes": {
+        "grammars": [
+            {
+                "language": "theones",
+                "path": "./syntaxes/theones.tmLanguage.json",
+                "scopeName": "source.theones"
+            }
+        ],
+        "languages": [
+            {
+                "aliases": [
+                    "THE ONES",
+                    "theones"
+                ],
+                "configuration": "./language-configuration.json",
+                "extensions": [
+                    ".ones"
+                ],
+                "id": "theones"
+            }
+        ]
+    },
+    "description": "Penyorotan sintaks untuk bahasa pemrograman THE ONES (.ones) — bahasa berdasarkan Al-Qur'an, gagasan Miftahul Amin.",
+    "displayName": "THE ONES",
+    "engines": {
+        "vscode": "^1.75.0"
+    },
+    "keywords": [
+        "the ones",
+        "theones",
+        "bahasa pemrograman"
+    ],
+    "license": "SEE LICENSE IN ../../LICENSE",
+    "name": "theones",
+    "publisher": "the-ones",
+    "version": "0.1.0"
+}

@@ -1,0 +1,239 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "THE ONES",
+    "patterns": [
+        {
+            "include": "#tafsir"
+        },
+        {
+            "include": "#komentar"
+        },
+        {
+            "include": "#pembuka"
+        },
+        {
+            "include": "#deklarasi"
+        },
+        {
+            "include": "#teks"
+        },
+        {
+            "include": "#angka"
+        },
+        {
+            "include": "#konstanta"
+        },
+        {
+            "include": "#hisab"
+        },
+        {
+            "include": "#bawaan"
+        },
+        {
+            "include": "#kata-kunci"
+        },
+        {
+            "include": "#operator"
+        }
+    ],
+    "repository": {
+        "angka": {
+            "patterns": [
+                {
+                    "comment": "pecahan eksak, mis. 1/8",
+                    "match": "\\b\\d+\\s*/\\s*\\d+\\b",
+                    "name": "constant.numeric.fraction.theones"
+                },
+                {
+                    "match": "\\b\\d+(\\.\\d+)?\\b",
+                    "name": "constant.numeric.theones"
+                }
+            ]
+        },
+        "bawaan": {
+            "patterns": [
+                {
+                    "comment": "fungsi bawaan yang menjaga status halal/haram",
+                    "match": "\\b(tabayyun|taubat|halal|haram)(?=\\s*\\()",
+                    "name": "support.function.builtin.verification.theones"
+                },
+                {
+                    "comment": "sumber data dari luar (hasilnya haram)",
+                    "match": "\\b(masukan|baca_berkas|argumen)(?=\\s*\\()",
+                    "name": "support.function.builtin.input.theones"
+                },
+                {
+                    "match": "\\b(ucap|panjang|teks|angka|tambah|potong|pisah|gabung|huruf_besar|huruf_kecil|rapikan|ganti|mengandung|kunci|ada_kunci|pecahan|pembilang|penyebut|desimal|hari_ini|nama_hari|format_tanggal)(?=\\s*\\()",
+                    "name": "support.function.builtin.theones"
+                },
+                {
+                    "captures": {
+                        "1": {
+                            "name": "entity.name.function.call.theones"
+                        }
+                    },
+                    "comment": "pemanggilan ayat lain",
+                    "match": "\\b([A-Za-z_À-￿][A-Za-z0-9_À-￿]*)(?=\\s*\\()"
+                }
+            ]
+        },
+        "deklarasi": {
+            "patterns": [
+                {
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.surah.theones"
+                        },
+                        "2": {
+                            "name": "entity.name.type.surah.theones"
+                        }
+                    },
+                    "match": "\\b(surah)\\s+([A-Za-z_À-￿][A-Za-z0-9_À-￿]*)"
+                },
+                {
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.ayat.theones"
+                        },
+                        "2": {
+                            "name": "entity.name.function.ayat.theones"
+                        }
+                    },
+                    "match": "\\b(ayat)\\s+([A-Za-z_À-￿][A-Za-z0-9_À-￿]*)"
+                },
+                {
+                    "captures": {
+                        "1": {
+                            "name": "storage.modifier.amanah.theones"
+                        },
+                        "2": {
+                            "name": "variable.other.constant.theones"
+                        }
+                    },
+                    "match": "\\b(amanah)\\s+([A-Za-z_À-￿][A-Za-z0-9_À-￿]*)"
+                }
+            ]
+        },
+        "hisab": {
+            "captures": {
+                "1": {
+                    "name": "support.class.hisab.theones"
+                },
+                "2": {
+                    "name": "punctuation.accessor.theones"
+                },
+                "3": {
+                    "name": "support.function.builtin.theones"
+                }
+            },
+            "match": "\\b(hisab)(\\.)(catat)\\b"
+        },
+        "kata-kunci": {
+            "patterns": [
+                {
+                    "match": "\\b(jika_gagal|jika|maka|selain|ulangi|kali|selama|untuk|setiap|dalam|tawakkal|kembali|berhenti|lanjut|impor)\\b",
+                    "name": "keyword.control.theones"
+                },
+                {
+                    "match": "\\b(dan|atau|tidak)\\b",
+                    "name": "keyword.operator.logical.theones"
+                },
+                {
+                    "comment": "penanda status halal pada amanah: amanah x: halal = ...",
+                    "match": "\\b(halal|haram)\\b",
+                    "name": "storage.type.status.theones"
+                }
+            ]
+        },
+        "komentar": {
+            "match": "#.*$",
+            "name": "comment.line.number-sign.theones"
+        },
+        "konstanta": {
+            "match": "\\b(benar|salah)\\b",
+            "name": "constant.language.boolean.theones"
+        },
+        "operator": {
+            "patterns": [
+                {
+                    "match": "==|!=|<=|>=|<|>",
+                    "name": "keyword.operator.comparison.theones"
+                },
+                {
+                    "match": "//|[-+*/%]",
+                    "name": "keyword.operator.arithmetic.theones"
+                },
+                {
+                    "match": "=",
+                    "name": "keyword.operator.assignment.theones"
+                },
+                {
+                    "match": "[:,.()\\[\\]{}]",
+                    "name": "punctuation.theones"
+                }
+            ]
+        },
+        "pembuka": {
+            "patterns": [
+                {
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.opening.theones"
+                        }
+                    },
+                    "match": "^\\s*(bismillah)\\s*$"
+                },
+                {
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.opening.theones"
+                        },
+                        "2": {
+                            "name": "punctuation.separator.theones"
+                        }
+                    },
+                    "match": "^\\s*(niat)(\\s*:)"
+                }
+            ]
+        },
+        "tafsir": {
+            "captures": {
+                "1": {
+                    "name": "keyword.control.documentation.theones"
+                },
+                "2": {
+                    "name": "comment.line.documentation.theones"
+                }
+            },
+            "comment": "tafsir: adalah komentar dokumentasi satu baris",
+            "match": "^\\s*(tafsir:)(.*)$"
+        },
+        "teks": {
+            "patterns": [
+                {
+                    "begin": "\"",
+                    "end": "\"",
+                    "name": "string.quoted.double.theones",
+                    "patterns": [
+                        {
+                            "match": "\\\\.",
+                            "name": "constant.character.escape.theones"
+                        }
+                    ]
+                },
+                {
+                    "begin": "'",
+                    "end": "'",
+                    "name": "string.quoted.single.theones",
+                    "patterns": [
+                        {
+                            "match": "\\\\.",
+                            "name": "constant.character.escape.theones"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "scopeName": "source.theones"
+}

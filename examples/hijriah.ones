@@ -1,0 +1,24 @@
+bismillah
+niat: "mengenal kalender hijriah tabular lewat pustaka"
+
+tafsir: Kalender tabular (hisab urfi) dari pustaka/hijriah.ones:
+tafsir: bulan bergantian 30/29 hari dengan 11 tahun kabisat
+tafsir: dalam siklus 30 tahun. Hasilnya perkiraan belajar —
+tafsir: dapat berbeda 1-2 hari dari rukyat/keputusan resmi,
+tafsir: jadi bukan penentu awal Ramadan atau hari raya.
+surah ContohHijriah:
+    impor "../pustaka/hijriah.ones"
+
+    ayat utama:
+        h = masehi_ke_hijriah(2025, 3, 1)
+        ucap("1 Maret 2025 M = " + format_hijriah(h["tahun"], h["bulan"], h["tanggal"]) + " (tabular)")
+        jika apakah_ramadan(2025, 3, 1) maka:
+            ucap("Tanggal itu masuk bulan Ramadan (tabular).")
+        m = hijriah_ke_masehi(1447, 1, 1)
+        ucap("1 Muharram 1447 H (tabular) = " + teks(m["tanggal"]) + "-" + teks(m["bulan"]) + "-" + teks(m["tahun"]) + " M")
+        ucap("Catatan: kalender resmi dapat berbeda 1-2 hari dari tabular.")
+        ucap("Hari dalam tahun 1447 H: " + teks(hari_dalam_tahun_hijriah(1447)))
+        ucap("Hari dalam Dzulhijjah 1447 H: " + teks(hari_dalam_bulan_hijriah(1447, 12)))
+        untuk setiap bulan dalam [1, 9, 12]:
+            ucap("Bulan " + teks(bulan) + ": " + nama_bulan_hijriah(bulan))
+        hisab.catat("contoh kalender hijriah tabular berjalan")

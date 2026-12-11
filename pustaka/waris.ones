@@ -116,3 +116,270 @@ surah Waris:
             hasil["sisa"] = harta * sisa
 
         kembali hasil
+
+    ayat hitung_waris_lengkap(harta, ada_istri, ada_suami, ada_ibu, ada_ayah, anak_laki, anak_perempuan, ada_kakek, jumlah_nenek, saudara_kandung_laki, saudara_kandung_perempuan, saudara_seayah_laki, saudara_seayah_perempuan, saudara_seibu):
+        tafsir: Versi lengkap hitung_waris: menambah 'aul, radd,
+        tafsir: saudara kandung/seayah/seibu, kakek, dan nenek.
+        tafsir: Urutan argumen sama seperti hitung_waris lalu
+        tafsir: diteruskan: ada_kakek (kakek dari pihak ayah),
+        tafsir: jumlah_nenek, lalu jumlah saudara tiap jenis
+        tafsir: (saudara_seibu laki/perempuan sama bagiannya,
+        tafsir: jadi dihitung gabungan). Harta harus bersih
+        tafsir: sesudah utang/wasiat; ada_istri dan ada_suami
+        tafsir: tidak boleh keduanya benar.
+        tafsir: Hasil kamus nama -> jumlah (pecahan eksak), plus
+        tafsir: kunci keterangan yang BUKAN jumlah: "aul" dan
+        tafsir: "radd" (benar/salah) serta "total_bagian_tetap"
+        tafsir: (jumlah bagian tetap sebelum 'aul/radd/sisa,
+        tafsir: sebagai pecahan dari harta). Kelompok yang hadir
+        tafsir: tetapi terhalang (mahjub) muncul dengan nilai 0.
+        tafsir: "sisa" hanya tak-nol bila memang tidak ada yang
+        tafsir: berhak atasnya menurut cakupan ini.
+        tafsir: Penyederhanaan & ikhtilaf (bukan fatwa):
+        tafsir: - Kakek menempati tempat ayah bila ayah tidak ada
+        tafsir:   dan menghalangi saudara. Ini penyederhanaan:
+        tafsir:   jumhur ulama mempertemukan kakek dengan saudara
+        tafsir:   (muqasamah, dengan rincian seperti akdariyyah)
+        tafsir:   yang tidak dimodelkan di sini.
+        tafsir: - jumlah_nenek adalah nenek yang tidak terhalang
+        tafsir:   selain oleh ibu: nenek pihak ayah terhalang oleh
+        tafsir:   ayah (jangan dihitung pemanggil), nenek pihak
+        tafsir:   ibu tetap berhak di samping ayah. Semua nenek
+        tafsir:   yang berhak berbagi 1/6.
+        tafsir: - Radd dikembalikan proporsional kepada ahli
+        tafsir:   bagian tetap selain pasangan (pendapat jumhur).
+        tafsir:   Bila hanya pasangan yang ada, sisanya dilaporkan
+        tafsir:   sebagai "sisa" (jumhur: untuk baitul mal;
+        tafsir:   sebagian ulama mengembalikannya ke pasangan).
+        tafsir: - Tidak dimodelkan: cucu dan keturunan ke bawah,
+        tafsir:   paman/ashabah jauh, dzawil arham, kasus khusus
+        tafsir:   musytarakah, dan wasiat/utang itu sendiri.
+        ada_anak = anak_laki + anak_perempuan > 0
+        total_saudara = saudara_kandung_laki + saudara_kandung_perempuan + saudara_seayah_laki + saudara_seayah_perempuan + saudara_seibu
+
+        tafsir: bagian = pecahan dari harta per kelompok; mulai
+        tafsir: dari 0 untuk kelompok yang hadir supaya yang
+        tafsir: terhalang tetap terlihat sebagai 0.
+        bagian = {}
+        jika ada_istri maka:
+            bagian["istri"] = 0
+        jika ada_suami maka:
+            bagian["suami"] = 0
+        jika ada_ibu maka:
+            bagian["ibu"] = 0
+        jika ada_ayah maka:
+            bagian["ayah"] = 0
+        jika ada_kakek maka:
+            bagian["kakek"] = 0
+        jika jumlah_nenek > 0 maka:
+            bagian["nenek"] = 0
+        jika anak_laki > 0 maka:
+            bagian["anak_laki"] = 0
+        jika anak_perempuan > 0 maka:
+            bagian["anak_perempuan"] = 0
+        jika saudara_kandung_laki > 0 maka:
+            bagian["saudara_kandung_laki"] = 0
+        jika saudara_kandung_perempuan > 0 maka:
+            bagian["saudara_kandung_perempuan"] = 0
+        jika saudara_seayah_laki > 0 maka:
+            bagian["saudara_seayah_laki"] = 0
+        jika saudara_seayah_perempuan > 0 maka:
+            bagian["saudara_seayah_perempuan"] = 0
+        jika saudara_seibu > 0 maka:
+            bagian["saudara_seibu"] = 0
+
+        tafsir: Penghalang (hijab): ayah menghalangi kakek;
+        tafsir: anak laki-laki, ayah, dan kakek (penyederhanaan
+        tafsir: di atas) menghalangi saudara kandung/seayah;
+        tafsir: saudara kandung laki-laki juga menghalangi
+        tafsir: saudara seayah. Saudara seibu terhalang oleh
+        tafsir: anak (laki/perempuan), ayah, dan kakek —
+        tafsir: mereka hanya mewaris pada kalalah (An-Nisa: 12).
+        kakek_efektif = ada_kakek dan tidak ada_ayah
+        saudara_terhalang = anak_laki > 0 atau ada_ayah atau kakek_efektif
+        seayah_terhalang = saudara_terhalang atau saudara_kandung_laki > 0
+        seibu_terhalang = ada_anak atau ada_ayah atau kakek_efektif
+
+        tafsir: Pasangan (An-Nisa: 12): istri 1/4 atau 1/8 bila
+        tafsir: ada anak; suami 1/2 atau 1/4 bila ada anak.
+        bagian_pasangan = 0
+        jika ada_istri maka:
+            bagian_pasangan = pecahan(1, 4)
+            jika ada_anak maka:
+                bagian_pasangan = pecahan(1, 8)
+            bagian["istri"] = bagian_pasangan
+        jika ada_suami maka:
+            bagian_pasangan = pecahan(1, 2)
+            jika ada_anak maka:
+                bagian_pasangan = pecahan(1, 4)
+            bagian["suami"] = bagian_pasangan
+
+        jika ada_ibu maka:
+            tafsir: Ibu 1/3, turun ke 1/6 bila ada anak atau ada
+            tafsir: dua saudara atau lebih (An-Nisa: 11) — saudara
+            tafsir: yang terhalang pun tetap menurunkan ibu
+            tafsir: menurut jumhur. 'Umariyyatain (pasangan + ibu
+            tafsir: + ayah, tanpa anak/saudara cukup): ibu 1/3
+            tafsir: dari sisa sesudah pasangan, seperti pada
+            tafsir: hitung_waris (ikhtilaf dicatat di sana).
+            jika ada_anak atau total_saudara >= 2 maka:
+                bagian["ibu"] = pecahan(1, 6)
+            selain jika ada_ayah dan (ada_istri atau ada_suami) maka:
+                bagian["ibu"] = (1 - bagian_pasangan) / 3
+            selain:
+                bagian["ibu"] = pecahan(1, 3)
+
+        jika jumlah_nenek > 0 dan tidak ada_ibu maka:
+            tafsir: Nenek berbagi 1/6 (hadits, mis. riwayat Abu
+            tafsir: Dawud dan Tirmidzi); terhalang oleh ibu.
+            bagian["nenek"] = pecahan(1, 6)
+
+        tafsir: Ayah/kakek: 1/6 bila ada anak (An-Nisa: 11),
+        tafsir: sisanya menyusul sebagai ashabah di bawah bila
+        tafsir: tidak ada anak laki-laki.
+        jika ada_ayah dan ada_anak maka:
+            bagian["ayah"] = pecahan(1, 6)
+        jika kakek_efektif dan ada_anak maka:
+            bagian["kakek"] = pecahan(1, 6)
+
+        jika anak_laki == 0 dan anak_perempuan > 0 maka:
+            tafsir: Anak perempuan tanpa anak laki-laki
+            tafsir: (An-Nisa: 11): satu orang 1/2, dua atau
+            tafsir: lebih berbagi 2/3.
+            jika anak_perempuan == 1 maka:
+                bagian["anak_perempuan"] = pecahan(1, 2)
+            selain:
+                bagian["anak_perempuan"] = pecahan(2, 3)
+
+        jika saudara_kandung_perempuan > 0 dan saudara_kandung_laki == 0 dan anak_perempuan == 0 dan tidak saudara_terhalang maka:
+            tafsir: Saudari kandung pada kalalah (An-Nisa: 176):
+            tafsir: satu orang 1/2, dua atau lebih berbagi 2/3.
+            tafsir: Bila ada anak perempuan, saudari menjadi
+            tafsir: ashabah ma'a al-ghayr (sisa, di bawah).
+            jika saudara_kandung_perempuan == 1 maka:
+                bagian["saudara_kandung_perempuan"] = pecahan(1, 2)
+            selain:
+                bagian["saudara_kandung_perempuan"] = pecahan(2, 3)
+
+        jika saudara_seayah_perempuan > 0 dan saudara_seayah_laki == 0 dan anak_perempuan == 0 dan tidak seayah_terhalang maka:
+            tafsir: Saudari seayah seperti saudari kandung bila
+            tafsir: tidak ada saudari kandung; di samping satu
+            tafsir: saudari kandung (1/2) ia mendapat 1/6
+            tafsir: penyempurna 2/3 (takmilah); di samping dua
+            tafsir: saudari kandung atau lebih ia terhalang.
+            jika saudara_kandung_perempuan == 1 maka:
+                bagian["saudara_seayah_perempuan"] = pecahan(1, 6)
+            selain jika saudara_kandung_perempuan == 0 maka:
+                jika saudara_seayah_perempuan == 1 maka:
+                    bagian["saudara_seayah_perempuan"] = pecahan(1, 2)
+                selain:
+                    bagian["saudara_seayah_perempuan"] = pecahan(2, 3)
+
+        jika saudara_seibu > 0 dan tidak seibu_terhalang maka:
+            tafsir: Saudara seibu pada kalalah (An-Nisa: 12):
+            tafsir: satu orang 1/6, dua atau lebih berbagi 1/3
+            tafsir: sama rata laki/perempuan.
+            jika saudara_seibu == 1 maka:
+                bagian["saudara_seibu"] = pecahan(1, 6)
+            selain:
+                bagian["saudara_seibu"] = pecahan(1, 3)
+
+        total_tetap = 0
+        untuk setiap k dalam bagian:
+            total_tetap = total_tetap + bagian[k]
+
+        tafsir: Ashabah (pengambil sisa) menurut urutan:
+        tafsir: anak laki-laki (bersama anak perempuan 2:1),
+        tafsir: ayah, kakek, saudara kandung laki-laki (bersama
+        tafsir: saudari kandung 2:1, An-Nisa: 176), saudara
+        tafsir: seayah laki-laki (bersama saudari seayah 2:1),
+        tafsir: lalu saudari kandung/seayah sebagai ashabah
+        tafsir: ma'a al-ghayr bersama anak perempuan.
+        ashabah = ""
+        jika anak_laki > 0 maka:
+            ashabah = "anak"
+        selain jika ada_ayah maka:
+            ashabah = "ayah"
+        selain jika kakek_efektif maka:
+            ashabah = "kakek"
+        selain jika saudara_kandung_laki > 0 dan tidak saudara_terhalang maka:
+            ashabah = "kandung"
+        selain jika saudara_seayah_laki > 0 dan tidak seayah_terhalang maka:
+            ashabah = "seayah"
+        selain jika anak_perempuan > 0 dan saudara_kandung_perempuan > 0 dan tidak saudara_terhalang maka:
+            ashabah = "saudari_kandung"
+        selain jika anak_perempuan > 0 dan saudara_seayah_perempuan > 0 dan tidak seayah_terhalang maka:
+            ashabah = "saudari_seayah"
+
+        aul = salah
+        radd = salah
+        sisa = 0
+        jika total_tetap > 1 maka:
+            tafsir: 'Aul: bagian tetap melebihi harta, semua
+            tafsir: dikurangi proporsional (penyebut asal
+            tafsir: dinaikkan); ashabah tidak mendapat apa-apa.
+            aul = benar
+            untuk setiap k dalam bagian:
+                bagian[k] = bagian[k] / total_tetap
+        selain jika total_tetap < 1 maka:
+            sisa_bagian = 1 - total_tetap
+            jika ashabah == "anak" maka:
+                satuan = sisa_bagian / (2 * anak_laki + anak_perempuan)
+                bagian["anak_laki"] = satuan * 2 * anak_laki
+                jika anak_perempuan > 0 maka:
+                    bagian["anak_perempuan"] = satuan * anak_perempuan
+            selain jika ashabah == "ayah" maka:
+                bagian["ayah"] = bagian["ayah"] + sisa_bagian
+            selain jika ashabah == "kakek" maka:
+                bagian["kakek"] = bagian["kakek"] + sisa_bagian
+            selain jika ashabah == "kandung" maka:
+                satuan = sisa_bagian / (2 * saudara_kandung_laki + saudara_kandung_perempuan)
+                bagian["saudara_kandung_laki"] = satuan * 2 * saudara_kandung_laki
+                jika saudara_kandung_perempuan > 0 maka:
+                    bagian["saudara_kandung_perempuan"] = satuan * saudara_kandung_perempuan
+            selain jika ashabah == "seayah" maka:
+                satuan = sisa_bagian / (2 * saudara_seayah_laki + saudara_seayah_perempuan)
+                bagian["saudara_seayah_laki"] = satuan * 2 * saudara_seayah_laki
+                jika saudara_seayah_perempuan > 0 maka:
+                    bagian["saudara_seayah_perempuan"] = satuan * saudara_seayah_perempuan
+            selain jika ashabah == "saudari_kandung" maka:
+                bagian["saudara_kandung_perempuan"] = sisa_bagian
+            selain jika ashabah == "saudari_seayah" maka:
+                bagian["saudara_seayah_perempuan"] = sisa_bagian
+            selain:
+                tafsir: Radd: tidak ada ashabah, kelebihan
+                tafsir: dikembalikan proporsional kepada ahli
+                tafsir: bagian tetap selain pasangan (jumhur).
+                total_radd = total_tetap - bagian_pasangan
+                jika total_radd > 0 maka:
+                    radd = benar
+                    untuk setiap k dalam bagian:
+                        jika k != "istri" dan k != "suami" maka:
+                            bagian[k] = bagian[k] + sisa_bagian * bagian[k] / total_radd
+                selain:
+                    sisa = sisa_bagian
+
+        hasil = {}
+        untuk setiap k dalam bagian:
+            hasil[k] = harta * bagian[k]
+        jika jumlah_nenek > 0 maka:
+            hasil["setiap_nenek"] = hasil["nenek"] / jumlah_nenek
+        jika anak_laki > 0 maka:
+            hasil["setiap_anak_laki"] = hasil["anak_laki"] / anak_laki
+        jika anak_perempuan > 0 maka:
+            hasil["setiap_anak_perempuan"] = hasil["anak_perempuan"] / anak_perempuan
+        jika saudara_kandung_laki > 0 maka:
+            hasil["setiap_saudara_kandung_laki"] = hasil["saudara_kandung_laki"] / saudara_kandung_laki
+        jika saudara_kandung_perempuan > 0 maka:
+            hasil["setiap_saudara_kandung_perempuan"] = hasil["saudara_kandung_perempuan"] / saudara_kandung_perempuan
+        jika saudara_seayah_laki > 0 maka:
+            hasil["setiap_saudara_seayah_laki"] = hasil["saudara_seayah_laki"] / saudara_seayah_laki
+        jika saudara_seayah_perempuan > 0 maka:
+            hasil["setiap_saudara_seayah_perempuan"] = hasil["saudara_seayah_perempuan"] / saudara_seayah_perempuan
+        jika saudara_seibu > 0 maka:
+            hasil["setiap_saudara_seibu"] = hasil["saudara_seibu"] / saudara_seibu
+        hasil["sisa"] = harta * sisa
+        hasil["aul"] = aul
+        hasil["radd"] = radd
+        hasil["total_bagian_tetap"] = total_tetap
+        kembali hasil

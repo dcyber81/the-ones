@@ -5,6 +5,18 @@ Semua perubahan penting THE ONES dicatat di sini (hisab versi).
 ## [Belum rilis] — self-hosting
 
 ### Ditambah
+- **Menjawab kritik keterbatasan** (`docs/keterbatasan.md`, poin per
+  poin, jujur soal yang belum): REPL interaktif (`repl.py`),
+  formatter (`alat/format.py`), pemeriksa statis halal/haram
+  (`alat/analisis.py`), syntax highlighting VS Code
+  (`editor/vscode/`, pasang manual), kalender Hijriah tabular
+  (`pustaka/hijriah.ones`; bisa selisih 1–2 hari dari rukyat),
+  waris lengkap 'aul/radd/saudara/kakek/nenek
+  (`hitung_waris_lengkap`; penyederhanaan+ikhtilaf dicatat, bukan
+  fatwa), dan kemasan VM satu berkas mandiri
+  (`sistem/vm-standalone/theones-vm`; distribusi mandiri, runtime
+  masih Python 3 — native belum). Tes baru: alat 93, pustaka baru
+  43, vm-standalone 11 pemeriksaan.
 - **Compiler EVM langsung** ("Ko diterjemahkan?"): 
   `kripto/evm/compiler-evm.ones` — compiler murni dalam THE ONES
   (termasuk Keccak-256 sendiri) yang mengubah `kripto/vault-mini.ones`

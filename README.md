@@ -98,8 +98,13 @@ Refrain Ar-Rahman sebagai loop (`examples/refrain.ones`) mencetak
 ```
 theones.py          runtime bootstrap (Python stdlib) — pencetak pertama
 SPEC.md             spesifikasi bahasa v0.3
-pustaka/            pustaka standar .ones: matematika, teks, zakat, waris,
-                    muamalah, ibadah
+pustaka/            pustaka standar .ones: matematika, teks, zakat, waris
+                    (termasuk 'aul/radd/saudara), muamalah, ibadah, hijriah
+repl.py             REPL interaktif berniat, hisab saat keluar
+alat/format.py      formatter indentasi (idempoten, --cek untuk CI)
+alat/analisis.py    pemeriksa statis aliran halal/haram + amanah + niat
+editor/vscode/      syntax highlighting VS Code (pasang manual)
+sistem/vm-standalone/theones-vm  satu berkas mandiri: compiler+VM subset
 examples/           sapa, waris, refrain, amanah, belajar-01..04, kamus,
                     untuk-setiap, zakat, muamalah, ibadah,
                     manajemen-yusuf, impor (.ones)
@@ -111,6 +116,7 @@ docs/self-hosting.md  bootstrap dengan jujur + peta jalan kemandirian
 docs/bukti.md       yang terbukti + cara membuktikannya (bash bukti.sh)
 docs/sari-alquran.md  peta sari Al-Qur'an per ranah → fitur/pustaka/contoh
 docs/hadits.md      fungsi hadits: implementasi contoh resmi + sanad/tabayyun
+docs/keterbatasan.md  batas jujur: yang sudah diperbaiki, yang belum terbukti
 kripto/             vault amanah kripto: model .ones, compiler EVM langsung
                     (tanpa Solidity); AmanahVault.sol hanya jembatan/referensi
                     pembanding, bukan jalur utama dan bukan untuk dana nyata
@@ -163,14 +169,17 @@ sumber kitab/perawi masyhur, bukan fatwa.
       program kerja audit, desain keamanan kontrak
 - [x] v0.3: kamus (dictionary), `untuk setiap`, pecahan eksak, tanggal/waktu,
       galat dwibahasa, pustaka standar (matematika, teks, zakat, waris)
-- [ ] Pemeriksa statis aliran halal/haram dan mode `--tafsir` (jelaskan program)
-- [ ] REPL interaktif
-- [ ] Syntax highlighting (VS Code) dan formatter
+- [x] Pemeriksa statis aliran halal/haram (`alat/analisis.py`)
+- [ ] Mode `--tafsir` (jelaskan program), debugger, LSP
+- [x] REPL interaktif (`repl.py`)
+- [x] Syntax highlighting (VS Code, pasang manual) dan formatter (`alat/format.py`)
 - [x] Self-hosting: interpreter THE ONES dalam THE ONES (`selfhost/theones.ones`),
       `argumen()` untuk argumen baris perintah
-- [ ] Compiler THE ONES → bytecode + VM kecil, ditulis dalam THE ONES
+- [x] Compiler THE ONES → bytecode + VM kecil, ditulis dalam THE ONES
+      (`sistem/`; kemasan satu berkas mandiri `sistem/vm-standalone/`)
 - [ ] Compiler THE ONES → kode mesin; `theones.py` pensiun jadi arsip bootstrap
-- [ ] Pustaka lanjutan: `kalender hijriah`, waris lengkap ('aul/radd/saudara)
+- [x] Pustaka lanjutan: kalender hijriah tabular, waris lengkap
+      ('aul/radd/saudara/kakek/nenek) — batasnya di docs/keterbatasan.md
 - [ ] Transpiler subset kontrak → Solidity sebagai jembatan/referensi saja
       (jalur utama tetap .ones → bytecode; lihat docs/keamanan-kontrak.md)
 

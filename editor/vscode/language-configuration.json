@@ -1,0 +1,91 @@
+{
+    "autoClosingPairs": [
+        [
+            "(",
+            ")"
+        ],
+        [
+            "[",
+            "]"
+        ],
+        [
+            "{",
+            "}"
+        ],
+        {
+            "close": "\"",
+            "notIn": [
+                "string",
+                "comment"
+            ],
+            "open": "\""
+        },
+        {
+            "close": "'",
+            "notIn": [
+                "string",
+                "comment"
+            ],
+            "open": "'"
+        }
+    ],
+    "brackets": [
+        [
+            "(",
+            ")"
+        ],
+        [
+            "[",
+            "]"
+        ],
+        [
+            "{",
+            "}"
+        ]
+    ],
+    "comments": {
+        "lineComment": "#"
+    },
+    "folding": {
+        "markers": {
+            "end": "^\\s*$",
+            "start": "^\\s*(surah|ayat|jika|selain|ulangi|untuk\\s+setiap|tawakkal|jika_gagal)\\b.*:\\s*$"
+        },
+        "offSide": true
+    },
+    "indentationRules": {
+        "decreaseIndentPattern": "^\\s*(selain(\\s+jika)?|jika_gagal)\\b.*:\\s*(#.*)?$",
+        "increaseIndentPattern": "^\\s*(surah\\s+\\S+|ayat\\s+\\S+(\\(.*\\))?|jika\\b.*\\bmaka|selain(\\s+jika\\b.*\\bmaka)?|ulangi\\b.*|untuk\\s+setiap\\b.*|tawakkal|jika_gagal(\\s+\\S+)?)\\s*:\\s*(#.*)?$"
+    },
+    "onEnterRules": [
+        {
+            "action": {
+                "indent": "indent"
+            },
+            "beforeText": "^\\s*(selain(\\s+jika\\b.*\\bmaka)?|jika_gagal(\\s+\\S+)?)\\s*:\\s*(#.*)?$"
+        }
+    ],
+    "surroundingPairs": [
+        [
+            "(",
+            ")"
+        ],
+        [
+            "[",
+            "]"
+        ],
+        [
+            "{",
+            "}"
+        ],
+        [
+            "\"",
+            "\""
+        ],
+        [
+            "'",
+            "'"
+        ]
+    ],
+    "wordPattern": "[A-Za-z_À-￿][A-Za-z0-9_À-￿]*"
+}
