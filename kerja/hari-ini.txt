@@ -1,0 +1,15 @@
+# Data laporan harian — sunting berkas ini tiap hari, lalu jalankan:
+#   python3 theones.py aplikasi/laporan-harian.ones
+# Format tiap baris:  jenis | isi
+# Jenis: tanggal, selesai, berjalan, besok, kendala
+# Baris diawali # adalah komentar. Baris kosong diabaikan.
+
+tanggal | 2026-12-11
+selesai | Minerva: antrean laporan Medium/Critical + Minor siap file, pantauan kuota advisory jalan tiap 3 jam
+selesai | THE ONES lahir: bahasa v0.3, self-hosting berlapis dua, 81 tes lolos
+selesai | Metode compare THE ONES menghasilkan 6 kandidat temuan baru
+berjalan | Menunggu celah kuota advisory GitHub untuk submit P1
+berjalan | Suite bukti THE ONES (tes properti invarian)
+besok | Cek hasil pantauan kuota; submit laporan berikutnya bila celah terbuka
+besok | Lanjutkan THE ONES: aplikasi nyata untuk kerja harian
+kendala | Kuota advisory repo Minerva penuh oleh hunter lain (10 laporan/24 jam)

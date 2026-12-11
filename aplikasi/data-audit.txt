@@ -1,0 +1,31 @@
+# Data audit — sunting berkas ini per target, lalu jalankan:
+#   python3 theones.py aplikasi/audit.ones
+# Atau berkas lain:  python3 theones.py aplikasi/audit.ones data-target-lain.txt
+# (jalur relatif terhadap folder aplikasi/)
+# Format tiap baris:  jenis | isi
+#   target | nama target + program bounty
+#   payout | alamat dompet payout (dikunci sebagai amanah halal)
+#   cek    | item checklist tabayyun | ya  (atau: tidak)
+#   temuan | temuan siap file, urut nilai tertinggi dulu
+#   klaim  | klaim dari luar (haram sampai diverifikasi)
+# Contoh di bawah ini target Minerva; ganti untuk target berikutnya.
+
+target | Minerva (MRV) — direct bug bounty
+payout | 0xf92992f97aA4D2c59a9BA456d2ffa5ba7f72c98D
+
+cek | baca aturan program dan scope | ya
+cek | riset referensi dulu, jangan duga-duga | ya
+cek | PoC dieksekusi lokal, bukan cuma teori | ya
+cek | tidak menyerang mainnet (laa tufsidu fil ardh) | ya
+cek | severity jujur, timbangan lurus | ya
+cek | laporan privat lewat advisory, bukan publik | ya
+cek | cek duplikat sebelum submit | tidak
+
+temuan | P1 origin spoof
+temuan | A1 nested execute
+temuan | P2 device key
+temuan | D1 precompile panic
+temuan | C1 relayer freeze
+temuan | L4-1 trailing calldata
+
+klaim | hunter lain katanya P1 sudah duplikat

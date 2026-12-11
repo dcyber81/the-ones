@@ -1,0 +1,73 @@
+bismillah
+niat: "laporan harian yang jujur dan tercatat: hisab sebelum tidur"
+
+tafsir: Membaca kerja/hari-ini.txt (data dari luar = haram sampai
+tafsir: diverifikasi tabayyun lalu dibersihkan taubat), mencetak
+tafsir: laporan terstruktur + hisab. Sunting data, jalankan lagi.
+tafsir: Format data didokumentasikan di kerja/hari-ini.txt.
+surah LaporanHarian:
+    ayat cetak_bagian(judul, daftar):
+        ucap("")
+        ucap("== " + judul + " ==")
+        jika panjang(daftar) == 0 maka:
+            ucap("- (kosong)")
+        nomor = 1
+        untuk setiap isi dalam daftar:
+            ucap(teks(nomor) + ". " + isi)
+            nomor = nomor + 1
+
+    ayat utama:
+        mentah = baca_berkas("../kerja/hari-ini.txt")
+        jika tabayyun(mentah) maka:
+            ucap("PERINGATAN: data luar kok halal? Periksa sumbernya.")
+        selain:
+            ucap("Data hari ini belum terverifikasi — tabayyun dulu.")
+        bersih = taubat(mentah)
+        hisab.catat("data hari-ini.txt diverifikasi dan dibersihkan")
+
+        tanggal = hari_ini()
+        selesai = []
+        berjalan = []
+        besok = []
+        kendala = []
+        rusak = 0
+        untuk setiap baris dalam pisah(bersih, "\n"):
+            baris = rapikan(baris)
+            jika baris != "" dan potong(baris, 0, 1) != "#" maka:
+                bagian = pisah(baris, "|")
+                jika panjang(bagian) < 2 maka:
+                    rusak = rusak + 1
+                selain:
+                    jenis = huruf_kecil(rapikan(bagian[0]))
+                    isi = rapikan(bagian[1])
+                    jika jenis == "tanggal" maka:
+                        tanggal = isi
+                    selain jika jenis == "selesai" maka:
+                        selesai = tambah(selesai, isi)
+                    selain jika jenis == "berjalan" maka:
+                        berjalan = tambah(berjalan, isi)
+                    selain jika jenis == "besok" maka:
+                        besok = tambah(besok, isi)
+                    selain jika jenis == "kendala" maka:
+                        kendala = tambah(kendala, isi)
+                    selain:
+                        rusak = rusak + 1
+
+        ucap("")
+        ucap("LAPORAN HARIAN — " + nama_hari(tanggal) + ", "
+             + format_tanggal(tanggal))
+        ucap("Bismillah. Ini hisab kerja hari ini, apa adanya.")
+        cetak_bagian("Selesai", selesai)
+        cetak_bagian("Sedang berjalan", berjalan)
+        cetak_bagian("Besok", besok)
+        cetak_bagian("Kendala", kendala)
+        jika rusak > 0 maka:
+            ucap("")
+            ucap("Catatan: " + teks(rusak)
+                 + " baris data tidak dikenal formatnya — periksa hari-ini.txt.")
+        ucap("")
+        ucap("Ikhtiar hari ini selesai dicatat. Alhamdulillah, lalu tawakkal.")
+        hisab.catat("laporan " + tanggal + ": " + teks(panjang(selesai))
+                    + " selesai, " + teks(panjang(berjalan)) + " berjalan, "
+                    + teks(panjang(besok)) + " rencana besok, "
+                    + teks(panjang(kendala)) + " kendala")

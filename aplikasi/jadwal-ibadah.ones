@@ -1,0 +1,43 @@
+bismillah
+niat: "menjaga waktu shalat dan dzikir: amanah waktu ditunaikan"
+
+tafsir: TEMPLATE jadwal harian — jam di bawah ini contoh, SUNTING
+tafsir: sendiri sesuai jadwal shalat kota kamu (dari masjid/aplikasi
+tafsir: resmi setempat). Program ini tidak mengambil data dari luar
+tafsir: dan tidak mengklaim jamnya akurat untuk kotamu.
+tafsir: Jam disimpan sebagai amanah: sekali ditetapkan, tidak diubah
+tafsir: program di tengah jalan.
+surah JadwalIbadah:
+    ayat utama:
+        amanah jadwal: halal = [
+            ["Subuh", "04:30"],
+            ["Terbit", "05:45"],
+            ["Dzuhur", "11:50"],
+            ["Ashar", "15:15"],
+            ["Maghrib", "18:05"],
+            ["Isya", "19:20"]
+        ]
+        ucap("Jadwal ibadah — " + nama_hari() + ", "
+             + format_tanggal(hari_ini()))
+        ucap("(template: sunting jamnya di aplikasi/jadwal-ibadah.ones)")
+        ucap("")
+        untuk setiap waktu dalam jadwal:
+            ucap(waktu[1] + "  " + waktu[0])
+        hisab.catat("jadwal shalat hari ini ditampilkan")
+
+        ucap("")
+        ucap("== Dzikir sesudah shalat ==")
+        dzikir = ["Subhanallah", "Alhamdulillah", "Allahu Akbar"]
+        total = 0
+        untuk setiap bacaan dalam dzikir:
+            hitung = 0
+            ulangi 33 kali:
+                hitung = hitung + 1
+                total = total + 1
+            ucap(bacaan + " x " + teks(hitung))
+        ucap("Total dzikir: " + teks(total) + " kali")
+        ucap("Fabiayyi ala'i rabbikuma tukadzdziban — nikmat mana lagi yang didustakan?")
+        hisab.catat("dzikir 33x3 selesai, total " + teks(total))
+
+        ucap("")
+        ucap("Waktu adalah amanah. Jaga shalatnya, sisanya mengikuti.")

@@ -1,0 +1,104 @@
+bismillah
+niat: "audit bug bounty yang halal: tabayyun dulu, amanah dijaga, hisab tercatat"
+
+tafsir: Templat audit umum (generalisasi kerja/audit-minerva.ones).
+tafsir: Data target dibaca dari berkas (bawaan: data-audit.txt di
+tafsir: folder ini; atau argumen pertama) — data luar berstatus
+tafsir: haram sampai tabayyun + taubat. Payout dikunci amanah halal.
+tafsir: Format data didokumentasikan di aplikasi/data-audit.txt.
+surah Audit:
+    ayat utama:
+        jalur = "data-audit.txt"
+        a = argumen()
+        jika panjang(a) > 0 maka:
+            jalur = taubat(a[0])
+        mentah = baca_berkas(jalur)
+        jika tidak tabayyun(mentah) maka:
+            ucap("Data audit dari luar — tabayyun dulu sebelum dipercaya.")
+        bersih = taubat(mentah)
+        hisab.catat("data audit " + jalur + " diverifikasi dan dibersihkan")
+
+        target = "(target belum diisi)"
+        payout = ""
+        checklist = []
+        antrean = []
+        klaim = []
+        rusak = 0
+        untuk setiap baris dalam pisah(bersih, "\n"):
+            baris = rapikan(baris)
+            jika baris != "" dan potong(baris, 0, 1) != "#" maka:
+                bagian = pisah(baris, "|")
+                jenis = huruf_kecil(rapikan(bagian[0]))
+                jika jenis == "target" dan panjang(bagian) >= 2 maka:
+                    target = rapikan(bagian[1])
+                selain jika jenis == "payout" dan panjang(bagian) >= 2 maka:
+                    payout = rapikan(bagian[1])
+                selain jika jenis == "cek" dan panjang(bagian) == 3 maka:
+                    lolos_item = huruf_kecil(rapikan(bagian[2])) == "ya"
+                    checklist = tambah(checklist,
+                                       [rapikan(bagian[1]), lolos_item])
+                selain jika jenis == "temuan" dan panjang(bagian) >= 2 maka:
+                    antrean = tambah(antrean, rapikan(bagian[1]))
+                selain jika jenis == "klaim" dan panjang(bagian) >= 2 maka:
+                    klaim = tambah(klaim, haram(rapikan(bagian[1])))
+                selain:
+                    rusak = rusak + 1
+
+        amanah target_amanah: halal = target
+        ucap("")
+        ucap("Target: " + target_amanah)
+        jika payout != "" maka:
+            amanah dompet_payout: halal = payout
+            ucap("Payout (amanah, terkunci): " + dompet_payout)
+        selain:
+            ucap("Payout belum diisi — isi dulu sebelum submit apa pun.")
+        hisab.catat("niat dan target ditetapkan: " + target_amanah)
+
+        ucap("")
+        ucap("== Checklist tabayyun sebelum laporan dikirim ==")
+        lolos = 0
+        untuk setiap item dalam checklist:
+            jika item[1] maka:
+                ucap("[x] " + item[0])
+                lolos = lolos + 1
+            selain:
+                ucap("[ ] " + item[0] + "  <- belum, jangan submit dulu")
+        ucap("Checklist: " + teks(lolos) + " dari "
+             + teks(panjang(checklist)) + " lolos")
+        jika lolos == panjang(checklist) dan panjang(checklist) > 0 maka:
+            ucap("Semua lolos — silakan submit, bismillah.")
+        selain:
+            ucap("Belum semua lolos — selesaikan dulu, jangan buru-buru.")
+        hisab.catat("checklist tabayyun: " + teks(lolos) + "/"
+                    + teks(panjang(checklist)))
+
+        ucap("")
+        ucap("== Antrean temuan (urutan filing) ==")
+        jika panjang(antrean) == 0 maka:
+            ucap("- (belum ada temuan siap)")
+        nomor = 1
+        untuk setiap temuan dalam antrean:
+            ucap(teks(nomor) + ". " + temuan)
+            nomor = nomor + 1
+        hisab.catat("antrean " + teks(panjang(antrean)) + " temuan siap")
+
+        jika panjang(klaim) > 0 maka:
+            ucap("")
+            ucap("== Klaim dari luar: haram sampai bersih ==")
+            untuk setiap k dalam klaim:
+                jika tabayyun(k) maka:
+                    ucap(k)
+                selain:
+                    ucap("Klaim belum terverifikasi — tidak dipercaya, tidak disebar.")
+                    amanah catatan: halal = taubat(k)
+                    ucap("Setelah taubat, boleh dicatat: " + catatan)
+            hisab.catat(teks(taubat(panjang(klaim)))
+                        + " klaim luar diverifikasi sebelum dicatat")
+
+        jika rusak > 0 maka:
+            ucap("")
+            ucap("Catatan: " + teks(rusak)
+                 + " baris data tidak dikenal — periksa " + jalur + ".")
+        ucap("")
+        ucap("Ikhtiar maksimal, severity jujur, lalu tawakkal.")
+        hisab.catat("audit selesai dicatat, hasil diserahkan setelah ikhtiar")

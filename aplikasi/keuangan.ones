@@ -1,0 +1,100 @@
+bismillah
+niat: "mengelola rezeki dengan amanah: tercatat, zakat ditunaikan, tabungan anak dijaga"
+
+tafsir: Membaca aplikasi/data-keuangan.txt (haram sampai tabayyun
+tafsir: + taubat), menghitung pemasukan/pengeluaran/saldo, memeriksa
+tafsir: zakat mal dengan pecahan eksak 1/40 dari pustaka zakat, dan
+tafsir: menjaga target tabungan anak sebagai amanah.
+surah Keuangan:
+    impor "../pustaka/zakat.ones"
+
+    ayat utama:
+        mentah = baca_berkas("data-keuangan.txt")
+        jika tidak tabayyun(mentah) maka:
+            ucap("Data keuangan dari luar — tabayyun dulu sebelum dipercaya.")
+        bersih = taubat(mentah)
+        hisab.catat("data keuangan diverifikasi dan dibersihkan")
+
+        harga_emas = 0
+        tabungan_anak = 0
+        target_anak = 0
+        pemasukan = 0
+        pengeluaran = 0
+        rusak = 0
+        ucap("")
+        ucap("== Arus kas ==")
+        untuk setiap baris dalam pisah(bersih, "\n"):
+            baris = rapikan(baris)
+            jika baris != "" dan potong(baris, 0, 1) != "#" maka:
+                bagian = pisah(baris, "|")
+                jenis = huruf_kecil(rapikan(bagian[0]))
+                jika jenis == "harga_emas" maka:
+                    harga_emas = angka(rapikan(bagian[1]))
+                selain jika jenis == "tabungan_anak" maka:
+                    tabungan_anak = angka(rapikan(bagian[1]))
+                selain jika jenis == "target_anak" maka:
+                    target_anak = angka(rapikan(bagian[1]))
+                selain jika panjang(bagian) == 3 maka:
+                    jumlah = angka(rapikan(bagian[2]))
+                    jika jenis == "masuk" maka:
+                        pemasukan = pemasukan + jumlah
+                        ucap("+ Rp" + teks(jumlah) + "  " + rapikan(bagian[1]))
+                    selain jika jenis == "keluar" maka:
+                        pengeluaran = pengeluaran + jumlah
+                        ucap("- Rp" + teks(jumlah) + "  " + rapikan(bagian[1]))
+                    selain:
+                        rusak = rusak + 1
+                selain:
+                    rusak = rusak + 1
+
+        saldo = pemasukan - pengeluaran
+        ucap("")
+        ucap("Pemasukan:   Rp" + teks(pemasukan))
+        ucap("Pengeluaran: Rp" + teks(pengeluaran))
+        ucap("Saldo:       Rp" + teks(saldo))
+        hisab.catat("arus kas: masuk Rp" + teks(pemasukan)
+                    + ", keluar Rp" + teks(pengeluaran)
+                    + ", saldo Rp" + teks(saldo))
+
+        ucap("")
+        ucap("== Amanah tabungan anak ==")
+        amanah target: halal = target_anak
+        amanah terkumpul: halal = tabungan_anak
+        ucap("Target:     Rp" + teks(target))
+        ucap("Terkumpul:  Rp" + teks(terkumpul))
+        jika target > 0 maka:
+            ucap("Kemajuan:   " + teks(terkumpul * pecahan(1, target))
+                 + " dari target (pecahan eksak)")
+            jika terkumpul >= target maka:
+                ucap("Alhamdulillah, target tercapai. Amanah tertunaikan.")
+            selain:
+                ucap("Sisa:       Rp" + teks(target - terkumpul)
+                     + " — terus ikhtiar, jangan disentuh untuk yang lain.")
+        hisab.catat("tabungan anak Rp" + teks(terkumpul) + " dari target Rp"
+                    + teks(target) + " dijaga sebagai amanah")
+
+        ucap("")
+        ucap("== Zakat mal ==")
+        harta = saldo + terkumpul
+        ucap("Harta terhitung (saldo + tabungan): Rp" + teks(harta))
+        jika harga_emas > 0 maka:
+            ucap("Nisab (85 gram emas): Rp" + teks(nisab_mal(harga_emas)))
+            zakat = zakat_mal(harta, harga_emas)
+            jika zakat > 0 maka:
+                ucap("Sudah mencapai nisab. Zakat mal (1/40, eksak): Rp"
+                     + teks(zakat))
+                ucap("Tunaikan bila sudah haul; tanyakan amil setempat.")
+            selain:
+                ucap("Belum mencapai nisab — belum wajib zakat mal.")
+                ucap("Sedekah tetap dianjurkan semampunya.")
+            hisab.catat("zakat mal diperiksa: Rp" + teks(zakat)
+                        + " (pecahan eksak 1/40)")
+        selain:
+            ucap("Harga emas belum diisi di data-keuangan.txt — nisab belum bisa dihitung.")
+
+        jika rusak > 0 maka:
+            ucap("")
+            ucap("Catatan: " + teks(rusak)
+                 + " baris data tidak dikenal — periksa data-keuangan.txt.")
+        ucap("")
+        ucap("Rezeki dicatat, amanah dijaga, zakat diperiksa. Alhamdulillah.")

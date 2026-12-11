@@ -1,0 +1,19 @@
+# Data keuangan — sunting berkas ini, lalu jalankan:
+#   python3 theones.py aplikasi/keuangan.ones
+# Format tiap baris:  jenis | keterangan | jumlah_rupiah
+# Jenis: masuk, keluar
+# Baris khusus (tanpa keterangan):
+#   harga_emas | harga emas per gram (rupiah) — untuk nisab zakat
+#   tabungan_anak | tabungan khusus anak saat ini (rupiah)
+#   target_anak | target tabungan anak (rupiah) — amanah, dijaga
+# Angka contoh di bawah ini contoh, ganti dengan angka sungguhan.
+
+harga_emas | 1400000
+tabungan_anak | 2500000
+target_anak | 10000000
+
+masuk | hasil bug bounty | 5000000
+masuk | hasil make.fun | 750000
+keluar | kebutuhan rumah | 2000000
+keluar | transport dan pulsa | 350000
+keluar | sedekah | 250000
