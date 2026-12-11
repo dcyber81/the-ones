@@ -1,0 +1,31 @@
+BISMILLAH
+NIAT refrain Ar-Rahman mini di mesin virtual
+PUSH 0
+STORE nikmat
+PUSH 0
+STORE __ulang1
+ulang_mulai_2:
+LOAD __ulang1
+PUSH 5
+LT
+JZ ulang_akhir_3
+LOAD nikmat
+PUSH 1
+ADD
+STORE nikmat
+PUSH_TEKS Nikmat ke-
+LOAD nikmat
+TEKS
+ADD
+UCAP
+PUSH_TEKS Fabiayyi ala'i rabbikuma tukadzdziban
+UCAP
+LOAD __ulang1
+PUSH 1
+ADD
+STORE __ulang1
+JMP ulang_mulai_2
+ulang_akhir_3:
+PUSH_TEKS refrain mini selesai di VM
+HISAB
+HALT

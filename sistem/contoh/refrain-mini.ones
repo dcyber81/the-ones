@@ -1,0 +1,11 @@
+bismillah
+niat: "refrain Ar-Rahman mini di mesin virtual"
+
+surah RefrainMini:
+    ayat utama:
+        nikmat = 0
+        ulangi 5 kali:
+            nikmat = nikmat + 1
+            ucap("Nikmat ke-" + teks(nikmat))
+            ucap("Fabiayyi ala'i rabbikuma tukadzdziban")
+        hisab.catat("refrain mini selesai di VM")

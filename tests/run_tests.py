@@ -363,6 +363,87 @@ cek("self-host berlapis dua menjalankan sapa.ones sama persis",
     kode == 0 and keluar == keluar_langsung,
     f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
 
+
+print("== Sistem komputing: compiler -> VM, scheduler adil ==")
+# compiler subset .ones -> bytecode .tbc, lalu VM menjalankannya
+for nama_mini, potongan in [
+        ("waris-mini", ["Istri (1/8): Rp15000000",
+                        "Ibu (1/6): Rp20000000",
+                        "Anak laki-laki (sisa): Rp85000000",
+                        "Timbangan lurus"]),
+        ("refrain-mini", ["Nikmat ke-5",
+                          "Fabiayyi ala'i rabbikuma tukadzdziban"])]:
+    kode_c, bytecode, galat_c = jalankan_dengan_argumen(
+        [ROOT / "sistem" / "compiler.ones",
+         f"sistem/contoh/{nama_mini}.ones"])
+    cek(f"compiler {nama_mini}.ones -> bytecode berniat",
+        kode_c == 0 and bytecode.startswith("BISMILLAH\nNIAT ")
+        and "HALT" in bytecode, galat_c.strip())
+    with tempfile.NamedTemporaryFile(
+            "w", suffix=".tbc", dir=ROOT / "sistem" / "contoh",
+            delete=False, encoding="utf-8") as f:
+        f.write(bytecode)
+        path_tbc = f.name
+    try:
+        kode_v, keluar_v, galat_v = jalankan_dengan_argumen(
+            [ROOT / "sistem" / "vm.ones",
+             f"sistem/contoh/{Path(path_tbc).name}"])
+    finally:
+        Path(path_tbc).unlink(missing_ok=True)
+    cek(f"VM menjalankan {nama_mini} hasil compiler",
+        kode_v == 0 and all(p in keluar_v for p in potongan)
+        and "GALAT VM" not in keluar_v,
+        f"exit={kode_v} stdout={keluar_v!r} stderr={galat_v.strip()!r}")
+
+kode, keluar, galat = jalankan_dengan_argumen(
+    [ROOT / "sistem" / "vm.ones", "sistem/contoh/panggil.tbc"])
+cek("VM CALL/RET + amanah + hisab (panggil.tbc)",
+    kode == 0 and "15000000" in keluar
+    and "bagian istri terhitung di VM" in keluar, galat.strip())
+
+kode, keluar, galat = jalankan_dengan_argumen(
+    [ROOT / "sistem" / "vm.ones", "sistem/contoh/haram-ditolak.tbc"])
+cek("VM menolak aliran haram ke UCAP",
+    kode == 0 and "GALAT VM: data haram ditolak UCAP" in keluar
+    and "kiriman belum terverifikasi" not in keluar
+    and "tidak boleh sampai sini" not in keluar, galat.strip())
+
+with tempfile.NamedTemporaryFile(
+        "w", suffix=".tbc", dir=ROOT / "sistem" / "contoh",
+        delete=False, encoding="utf-8") as f:
+    f.write("BISMILLAH\nPUSH 1\nUCAP\nHALT\n")
+    path_tanpa_niat = f.name
+try:
+    kode, keluar, galat = jalankan_dengan_argumen(
+        [ROOT / "sistem" / "vm.ones",
+         f"sistem/contoh/{Path(path_tanpa_niat).name}"])
+finally:
+    Path(path_tanpa_niat).unlink(missing_ok=True)
+cek("VM menolak bytecode tanpa NIAT",
+    "tanpa NIAT ditolak" in keluar, f"stdout={keluar!r}")
+
+with tempfile.NamedTemporaryFile(
+        "w", suffix=".tbc", dir=ROOT / "sistem" / "contoh",
+        delete=False, encoding="utf-8") as f:
+    f.write("BISMILLAH\nNIAT uji amanah\nAMANAH harta\nPUSH 1\n"
+            "STORE harta\nPUSH 2\nSTORE harta\nHALT\n")
+    path_amanah = f.name
+try:
+    kode, keluar, galat = jalankan_dengan_argumen(
+        [ROOT / "sistem" / "vm.ones",
+         f"sistem/contoh/{Path(path_amanah).name}"])
+finally:
+    Path(path_amanah).unlink(missing_ok=True)
+cek("VM STORE menolak menimpa amanah",
+    "tidak boleh ditimpa" in keluar, f"stdout={keluar!r}")
+
+kode, keluar, galat = jalankan_dengan_argumen(
+    [ROOT / "sistem" / "jadwal.ones"])
+cek("scheduler adil Jain=1 lawan serakah 0.653",
+    kode == 0 and "Indeks Jain (layanan/bobot pada t=18): 1" in keluar
+    and "0.6533333333333333" in keluar
+    and "Timbangan lurus" in keluar, galat.strip())
+
 print("== Tes properti (invarian acak ber-seed) ==")
 hasil_properti = subprocess.run(
     [sys.executable, str(ROOT / "tests" / "test_properti.py")],

@@ -1,0 +1,247 @@
+bismillah
+niat: "mesin virtual THE ONES: bytecode dengan amanah, taint halal/haram, dan hisab"
+
+tafsir: VM bytecode (stack machine) ditulis murni dalam THE ONES.
+tafsir: Program .tbc wajib dibuka BISMILLAH dan NIAT (manifest proses);
+tafsir: tanpa niat, mesin menolak berjalan. Nilai di tumpukan membawa
+tafsir: status haram; UCAP dan HISAB menolak nilai haram sampai TAUBAT.
+tafsir: STORE menghormati AMANAH: titipan tidak bisa ditimpa.
+tafsir: Batas langkah = laa tufsidu: program berputar selamanya dihentikan.
+surah MesinVirtual:
+    ayat dorong(mesin, nilai, haram):
+        mesin["tumpukan"] = tambah(mesin["tumpukan"], [nilai, haram])
+
+    ayat ambil(mesin):
+        t = mesin["tumpukan"]
+        jika panjang(t) == 0 maka:
+            mesin["galat"] = "tumpukan kosong"
+            kembali [0, salah]
+        atas = t[panjang(t) - 1]
+        mesin["tumpukan"] = potong(t, 0, panjang(t) - 1)
+        kembali atas
+
+    ayat baca_teks_literal(s):
+        # s termasuk tanda kutip pembuka/penutup; lepas escape sederhana
+        isi = potong(s, 1, panjang(s) - 1)
+        hasil = ""
+        i = 0
+        ulangi selama i < panjang(isi):
+            c = isi[i]
+            jika c == "\\" dan i + 1 < panjang(isi) maka:
+                n = isi[i + 1]
+                jika n == "n" maka:
+                    hasil = hasil + "\n"
+                selain:
+                    hasil = hasil + n
+                i = i + 2
+            selain:
+                hasil = hasil + c
+                i = i + 1
+        kembali hasil
+
+    ayat nilai_push(arg):
+        jika potong(arg, 0, 1) == "\"" maka:
+            kembali baca_teks_literal(arg)
+        jika arg == "benar" maka:
+            kembali benar
+        jika arg == "salah" maka:
+            kembali salah
+        kembali angka(arg)
+
+    ayat dua_operand(mesin):
+        b = ambil(mesin)
+        a = ambil(mesin)
+        kembali [a, b, a[1] atau b[1]]
+
+    ayat jalankan(baris_semua):
+        # --- tabayyun header: BISMILLAH lalu NIAT wajib ---
+        bersih = []
+        untuk setiap b dalam baris_semua:
+            r = rapikan(b)
+            jika panjang(r) > 0 dan potong(r, 0, 1) != "#" maka:
+                bersih = tambah(bersih, r)
+        jika panjang(bersih) < 2 atau bersih[0] != "BISMILLAH" maka:
+            ucap("GALAT VM: program bytecode tanpa BISMILLAH ditolak")
+            kembali salah
+        jika potong(bersih[1], 0, 4) != "NIAT" maka:
+            ucap("GALAT VM: program bytecode tanpa NIAT ditolak")
+            kembali salah
+        niat_program = rapikan(potong(bersih[1], 4, panjang(bersih[1])))
+        ucap(halal("Niat program: " + niat_program))
+
+        # --- rakit instruksi + label ---
+        instruksi = []
+        label = {}
+        i = 2
+        ulangi selama i < panjang(bersih):
+            b = bersih[i]
+            jika potong(b, panjang(b) - 1, panjang(b)) == ":" maka:
+                label[potong(b, 0, panjang(b) - 1)] = panjang(instruksi)
+            selain:
+                sp = 0
+                ulangi selama sp < panjang(b) dan b[sp] != " ":
+                    sp = sp + 1
+                op = potong(b, 0, sp)
+                arg = ""
+                jika sp < panjang(b) maka:
+                    arg = rapikan(potong(b, sp + 1, panjang(b)))
+                instruksi = tambah(instruksi, [op, arg])
+            i = i + 1
+
+        mesin = {"tumpukan": [], "variabel": {}, "panggilan": [], "galat": ""}
+        pc = 0
+        langkah = 0
+        batas = 1000000
+        selesai_vm = salah
+        ulangi selama tidak selesai_vm dan pc < panjang(instruksi):
+            langkah = langkah + 1
+            jika langkah > batas maka:
+                mesin["galat"] = "batas langkah terlampaui (laa tufsidu)"
+                selesai_vm = benar
+            selain:
+                op = instruksi[pc][0]
+                arg = instruksi[pc][1]
+                pc = pc + 1
+                jika op == "PUSH" maka:
+                    dorong(mesin, halal(nilai_push(arg)), salah)
+                selain jika op == "PUSH_TEKS" maka:
+                    dorong(mesin, halal(arg), salah)
+                selain jika op == "HARAM" maka:
+                    v = ambil(mesin)
+                    dorong(mesin, v[0], benar)
+                selain jika op == "TAUBAT" maka:
+                    v = ambil(mesin)
+                    bersih_nilai = v[0]
+                    jika teks(bersih_nilai) == bersih_nilai maka:
+                        bersih_nilai = taubat(bersih_nilai)
+                    dorong(mesin, bersih_nilai, salah)
+                selain jika op == "TABAYYUN" maka:
+                    v = ambil(mesin)
+                    dorong(mesin, tidak v[1], salah)
+                selain jika op == "TEKS" maka:
+                    v = ambil(mesin)
+                    dorong(mesin, teks(v[0]), v[1])
+                selain jika op == "DUP" maka:
+                    t = mesin["tumpukan"]
+                    atas = t[panjang(t) - 1]
+                    dorong(mesin, atas[0], atas[1])
+                selain jika op == "POP" maka:
+                    ambil(mesin)
+                selain jika mengandung(["ADD", "SUB", "MUL", "DIV", "MOD"], op) maka:
+                    o = dua_operand(mesin)
+                    a = o[0][0]
+                    b = o[1][0]
+                    hasil = 0
+                    jika op == "ADD" maka:
+                        hasil = a + b
+                    selain jika op == "SUB" maka:
+                        hasil = a - b
+                    selain jika op == "MUL" maka:
+                        hasil = a * b
+                    selain jika op == "DIV" maka:
+                        jika b == 0 maka:
+                            mesin["galat"] = "pembagian dengan nol"
+                        selain:
+                            hasil = a / b
+                    selain:
+                        hasil = a % b
+                    dorong(mesin, hasil, o[2])
+                selain jika mengandung(["EQ", "NE", "LT", "LE", "GT", "GE"], op) maka:
+                    o = dua_operand(mesin)
+                    a = o[0][0]
+                    b = o[1][0]
+                    hasil = salah
+                    jika op == "EQ" maka:
+                        hasil = a == b
+                    selain jika op == "NE" maka:
+                        hasil = a != b
+                    selain jika op == "LT" maka:
+                        hasil = a < b
+                    selain jika op == "LE" maka:
+                        hasil = a <= b
+                    selain jika op == "GT" maka:
+                        hasil = a > b
+                    selain:
+                        hasil = a >= b
+                    dorong(mesin, hasil, o[2])
+                selain jika op == "DAN" atau op == "ATAU" maka:
+                    o = dua_operand(mesin)
+                    jika op == "DAN" maka:
+                        dorong(mesin, o[0][0] dan o[1][0], o[2])
+                    selain:
+                        dorong(mesin, o[0][0] atau o[1][0], o[2])
+                selain jika op == "TIDAK" maka:
+                    v = ambil(mesin)
+                    dorong(mesin, tidak v[0], v[1])
+                selain jika op == "AMANAH" atau op == "AMANAH_HALAL" maka:
+                    vars = mesin["variabel"]
+                    vars[arg] = [0, salah, benar, salah, op == "AMANAH_HALAL"]
+                selain jika op == "STORE" maka:
+                    v = ambil(mesin)
+                    vars = mesin["variabel"]
+                    jika ada_kunci(vars, arg) maka:
+                        lama = vars[arg]
+                        jika lama[2] dan lama[3] maka:
+                            mesin["galat"] = "amanah '" + arg + "' tidak boleh ditimpa"
+                        selain jika lama[4] dan v[1] maka:
+                            mesin["galat"] = "data haram tidak boleh masuk amanah halal '" + arg + "'"
+                        selain:
+                            vars[arg] = [v[0], v[1], lama[2], benar, lama[4]]
+                    selain:
+                        vars[arg] = [v[0], v[1], salah, benar, salah]
+                selain jika op == "LOAD" maka:
+                    vars = mesin["variabel"]
+                    jika ada_kunci(vars, arg) dan vars[arg][3] maka:
+                        dorong(mesin, vars[arg][0], vars[arg][1])
+                    selain:
+                        mesin["galat"] = "variabel '" + arg + "' belum diisi"
+                selain jika op == "JMP" maka:
+                    pc = label[arg]
+                selain jika op == "JZ" maka:
+                    v = ambil(mesin)
+                    jika v[0] == salah atau v[0] == 0 maka:
+                        pc = label[arg]
+                selain jika op == "CALL" maka:
+                    mesin["panggilan"] = tambah(mesin["panggilan"], pc)
+                    pc = label[arg]
+                selain jika op == "RET" maka:
+                    p = mesin["panggilan"]
+                    pc = p[panjang(p) - 1]
+                    mesin["panggilan"] = potong(p, 0, panjang(p) - 1)
+                selain jika op == "UCAP" maka:
+                    v = ambil(mesin)
+                    jika v[1] maka:
+                        mesin["galat"] = "data haram ditolak UCAP (taubat dulu)"
+                    selain:
+                        ucap(halal(teks(v[0])))
+                selain jika op == "HISAB" maka:
+                    v = ambil(mesin)
+                    jika v[1] maka:
+                        mesin["galat"] = "data haram ditolak HISAB (taubat dulu)"
+                    selain:
+                        hisab.catat(halal(teks(v[0])))
+                selain jika op == "HALT" maka:
+                    selesai_vm = benar
+                selain:
+                    mesin["galat"] = "opcode tidak dikenal: " + op
+                jika panjang(mesin["galat"]) > 0 maka:
+                    ucap(halal("GALAT VM: " + mesin["galat"]))
+                    selesai_vm = benar
+        kembali panjang(mesin["galat"]) == 0
+
+    ayat utama:
+        a = argumen()
+        jika panjang(a) == 0 maka:
+            ucap("Pakai: theones sistem/vm.ones program.tbc")
+        selain:
+            jalur = taubat(a[0])
+            isi = ""
+            tawakkal:
+                isi = baca_berkas(jalur)
+            jika_gagal galat_baca:
+                isi = baca_berkas("../" + jalur)
+            ok = jalankan(pisah(isi, "\n"))
+            jika ok maka:
+                hisab.catat("VM selesai tanpa galat: " + jalur)
+            selain:
+                hisab.catat("VM berhenti dengan galat: " + jalur)

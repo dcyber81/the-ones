@@ -1,0 +1,120 @@
+bismillah
+niat: "scheduler adil: timbangan lurus untuk waktu CPU"
+
+tafsir: Adil (Ar-Rahman: 7-9) di lapisan scheduler: waktu CPU dibagi
+tafsir: menurut hak (bobot) tiap proses, bukan siapa paling serakah.
+tafsir: Simulator ini membandingkan weighted round-robin (adil)
+tafsir: lawan serakah (bobot terbesar jalan sampai selesai), lalu
+tafsir: mengukur keadilan dengan indeks Jain atas layanan ternormalisasi.
+surah Jadwal:
+    ayat salin_proses(daftar):
+        hasil = []
+        untuk setiap p dalam daftar:
+            hasil = tambah(hasil, {"nama": p["nama"], "bobot": p["bobot"],
+                                   "kebutuhan": p["kebutuhan"],
+                                   "sisa": p["kebutuhan"]})
+        kembali hasil
+
+    ayat simulasi_adil(daftar):
+        proses = salin_proses(daftar)
+        garis = []
+        waktu = 0
+        sisa_total = 0
+        untuk setiap p dalam proses:
+            sisa_total = sisa_total + p["sisa"]
+        ulangi selama sisa_total > 0:
+            untuk setiap p dalam proses:
+                jika p["sisa"] > 0 maka:
+                    jalan = p["bobot"]
+                    jika jalan > p["sisa"] maka:
+                        jalan = p["sisa"]
+                    garis = tambah(garis, [p["nama"], waktu, waktu + jalan])
+                    waktu = waktu + jalan
+                    p["sisa"] = p["sisa"] - jalan
+                    sisa_total = sisa_total - jalan
+        kembali garis
+
+    ayat simulasi_serakah(daftar):
+        proses = salin_proses(daftar)
+        # urut bobot menurun (seleksi sederhana)
+        urut = []
+        ulangi selama panjang(proses) > 0:
+            terbaik = 0
+            i = 1
+            ulangi selama i < panjang(proses):
+                jika proses[i]["bobot"] > proses[terbaik]["bobot"] maka:
+                    terbaik = i
+                i = i + 1
+            urut = tambah(urut, proses[terbaik])
+            sisa = []
+            j = 0
+            ulangi selama j < panjang(proses):
+                jika j != terbaik maka:
+                    sisa = tambah(sisa, proses[j])
+                j = j + 1
+            proses = sisa
+        garis = []
+        waktu = 0
+        untuk setiap p dalam urut:
+            garis = tambah(garis, [p["nama"], waktu, waktu + p["sisa"]])
+            waktu = waktu + p["sisa"]
+        kembali garis
+
+    ayat layanan_pada(garis, nama, t):
+        total = 0
+        untuk setiap seg dalam garis:
+            jika seg[0] == nama dan seg[1] < t maka:
+                akhir = seg[2]
+                jika akhir > t maka:
+                    akhir = t
+                total = total + akhir - seg[1]
+        kembali total
+
+    ayat selesai_pada(garis, nama):
+        akhir = 0
+        untuk setiap seg dalam garis:
+            jika seg[0] == nama dan seg[2] > akhir maka:
+                akhir = seg[2]
+        kembali akhir
+
+    ayat indeks_jain(daftar, garis, t):
+        jumlah = 0
+        jumlah_kuadrat = 0
+        untuk setiap p dalam daftar:
+            x = layanan_pada(garis, p["nama"], t) / p["bobot"]
+            jumlah = jumlah + x
+            jumlah_kuadrat = jumlah_kuadrat + x * x
+        kembali jumlah * jumlah / (panjang(daftar) * jumlah_kuadrat)
+
+    ayat laporan(judul, daftar, garis, t_tengah):
+        ucap("--- " + judul + " ---")
+        total_tunggu = 0
+        untuk setiap p dalam daftar:
+            selesai = selesai_pada(garis, p["nama"])
+            tunggu = selesai - p["kebutuhan"]
+            total_tunggu = total_tunggu + tunggu
+            ucap(p["nama"] + " (bobot " + teks(p["bobot"]) + ", butuh "
+                 + teks(p["kebutuhan"]) + "): selesai t=" + teks(selesai)
+                 + ", tunggu " + teks(tunggu)
+                 + ", layanan pada t=" + teks(t_tengah) + ": "
+                 + teks(layanan_pada(garis, p["nama"], t_tengah)))
+        ucap("Rata-rata tunggu: "
+             + teks(total_tunggu / panjang(daftar)))
+        ucap("Indeks Jain (layanan/bobot pada t=" + teks(t_tengah)
+             + "): " + teks(desimal(indeks_jain(daftar, garis, t_tengah))))
+        kembali indeks_jain(daftar, garis, t_tengah)
+
+    ayat utama:
+        proses = [{"nama": "A", "bobot": 3, "kebutuhan": 12},
+                  {"nama": "B", "bobot": 2, "kebutuhan": 12},
+                  {"nama": "C", "bobot": 1, "kebutuhan": 12}]
+        total = 36
+        t_tengah = total / 2
+        ucap("Tiga proses, kebutuhan sama 12, bobot 3:2:1, total t=36")
+        jain_adil = laporan("ADIL (weighted round-robin)", proses,
+                            simulasi_adil(proses), t_tengah)
+        jain_serakah = laporan("SERAKAH (bobot terbesar dulu)", proses,
+                               simulasi_serakah(proses), t_tengah)
+        jika jain_adil > jain_serakah maka:
+            ucap("Timbangan lurus: scheduler adil lebih adil terukur.")
+        hisab.catat("simulasi scheduler adil lawan serakah selesai")

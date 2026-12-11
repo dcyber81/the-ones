@@ -1,0 +1,18 @@
+bismillah
+niat: "membagi waris mini di mesin virtual"
+
+surah WarisMini:
+    ayat utama:
+        amanah harta = 120000000
+        istri = harta * 1 / 8
+        ibu = harta * 1 / 6
+        anak = harta - istri - ibu
+        ucap("Harta waris: Rp" + teks(harta))
+        ucap("Istri (1/8): Rp" + teks(istri))
+        ucap("Ibu (1/6): Rp" + teks(ibu))
+        ucap("Anak laki-laki (sisa): Rp" + teks(anak))
+        jika istri + ibu + anak == harta maka:
+            ucap("Timbangan lurus: total bagian sama dengan harta.")
+        selain:
+            ucap("Timbangan miring!")
+        hisab.catat("waris mini selesai di VM")

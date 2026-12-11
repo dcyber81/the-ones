@@ -1,0 +1,61 @@
+BISMILLAH
+NIAT membagi waris mini di mesin virtual
+AMANAH harta
+PUSH 120000000
+STORE harta
+LOAD harta
+PUSH 1
+MUL
+PUSH 8
+DIV
+STORE istri
+LOAD harta
+PUSH 1
+MUL
+PUSH 6
+DIV
+STORE ibu
+LOAD harta
+LOAD istri
+SUB
+LOAD ibu
+SUB
+STORE anak
+PUSH_TEKS Harta waris: Rp
+LOAD harta
+TEKS
+ADD
+UCAP
+PUSH_TEKS Istri (1/8): Rp
+LOAD istri
+TEKS
+ADD
+UCAP
+PUSH_TEKS Ibu (1/6): Rp
+LOAD ibu
+TEKS
+ADD
+UCAP
+PUSH_TEKS Anak laki-laki (sisa): Rp
+LOAD anak
+TEKS
+ADD
+UCAP
+LOAD istri
+LOAD ibu
+ADD
+LOAD anak
+ADD
+LOAD harta
+EQ
+JZ selain_1
+PUSH_TEKS Timbangan lurus: total bagian sama dengan harta.
+UCAP
+JMP akhir_jika_2
+selain_1:
+PUSH_TEKS Timbangan miring!
+UCAP
+akhir_jika_2:
+PUSH_TEKS waris mini selesai di VM
+HISAB
+HALT

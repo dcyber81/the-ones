@@ -1,0 +1,297 @@
+bismillah
+niat: "compiler THE ONES: subset .ones menjadi bytecode .tbc untuk VM"
+
+tafsir: Subset yang dikompilasi: bismillah, niat, surah, ayat utama, tafsir: amanah/variabel, jika/selain, ulangi kali/selama, berhenti, tafsir: ucap, hisab.catat, ekspresi hitung/banding/logika, teks(), tafsir: haram(), taubat(), tabayyun(). Hasil dicetak ke stdout;
+tafsir: arahkan ke berkas .tbc lalu jalankan dengan sistem/vm.ones.
+surah Compiler:
+    ayat pancar(state, baris):
+        state["keluar"] = tambah(state["keluar"], baris)
+
+    ayat label_baru(state, awalan):
+        state["hitung_label"] = state["hitung_label"] + 1
+        kembali awalan + teks(state["hitung_label"])
+
+    # ---------- tokenizer ekspresi ----------
+    ayat tokenisasi(s):
+        token = []
+        i = 0
+        ulangi selama i < panjang(s):
+            c = s[i]
+            jika c == " " maka:
+                i = i + 1
+            selain jika mengandung("0123456789", c) maka:
+                mulai = i
+                ulangi selama i < panjang(s) dan mengandung("0123456789.", s[i]):
+                    i = i + 1
+                token = tambah(token, ["angka", potong(s, mulai, i)])
+            selain jika c == "\"" maka:
+                i = i + 1
+                isi = ""
+                ulangi selama i < panjang(s) dan s[i] != "\"":
+                    jika s[i] == "\\" dan i + 1 < panjang(s) maka:
+                        i = i + 1
+                        jika s[i] == "n" maka:
+                            isi = isi + "\n"
+                        selain:
+                            isi = isi + s[i]
+                    selain:
+                        isi = isi + s[i]
+                    i = i + 1
+                i = i + 1
+                token = tambah(token, ["teks", isi])
+            selain jika mengandung("abcdefghijklmnopqrstuvwxyz_", c) maka:
+                mulai = i
+                ulangi selama i < panjang(s) dan mengandung( "abcdefghijklmnopqrstuvwxyz_0123456789", s[i]):
+                    i = i + 1
+                token = tambah(token, ["nama", potong(s, mulai, i)])
+            selain jika i + 1 < panjang(s) dan mengandung( ["==", "!=", "<=", ">="], potong(s, i, i + 2)) maka:
+                token = tambah(token, ["op", potong(s, i, i + 2)])
+                i = i + 2
+            selain:
+                token = tambah(token, ["op", c])
+                i = i + 1
+        kembali token
+
+    # ---------- parser ekspresi (recursive descent) ----------
+    ayat intip(state):
+        jika state["pos"] < panjang(state["token"]) maka:
+            kembali state["token"][state["pos"]]
+        kembali ["akhir", ""]
+
+    ayat makan(state):
+        t = intip(state)
+        state["pos"] = state["pos"] + 1
+        kembali t
+
+    ayat parse_expr(state):
+        parse_atau(state)
+
+    ayat parse_atau(state):
+        parse_dan(state)
+        ulangi selama intip(state)[1] == "atau":
+            makan(state)
+            parse_dan(state)
+            pancar(state, "ATAU")
+
+    ayat parse_dan(state):
+        parse_banding(state)
+        ulangi selama intip(state)[1] == "dan":
+            makan(state)
+            parse_banding(state)
+            pancar(state, "DAN")
+
+    ayat parse_banding(state):
+        parse_tambah(state)
+        t = intip(state)
+        jika mengandung(["==", "!=", "<", "<=", ">", ">="], t[1]) maka:
+            makan(state)
+            parse_tambah(state)
+            peta = {"==": "EQ", "!=": "NE", "<": "LT", "<=": "LE", ">": "GT", ">=": "GE"}
+            pancar(state, peta[t[1]])
+
+    ayat parse_tambah(state):
+        parse_kali(state)
+        ulangi selama intip(state)[1] == "+" atau intip(state)[1] == "-":
+            op = makan(state)[1]
+            parse_kali(state)
+            jika op == "+" maka:
+                pancar(state, "ADD")
+            selain:
+                pancar(state, "SUB")
+
+    ayat parse_kali(state):
+        parse_unary(state)
+        ulangi selama mengandung(["*", "/", "%"], intip(state)[1]):
+            op = makan(state)[1]
+            parse_unary(state)
+            jika op == "*" maka:
+                pancar(state, "MUL")
+            selain jika op == "/" maka:
+                pancar(state, "DIV")
+            selain:
+                pancar(state, "MOD")
+
+    ayat parse_unary(state):
+        t = intip(state)
+        jika t[1] == "tidak" maka:
+            makan(state)
+            parse_unary(state)
+            pancar(state, "TIDAK")
+        selain jika t[1] == "-" maka:
+            makan(state)
+            pancar(state, "PUSH 0")
+            parse_unary(state)
+            pancar(state, "SUB")
+        selain:
+            parse_atom(state)
+
+    ayat parse_atom(state):
+        t = makan(state)
+        jika t[0] == "angka" maka:
+            pancar(state, "PUSH " + t[1])
+        selain jika t[0] == "teks" maka:
+            pancar(state, "PUSH_TEKS " + t[1])
+        selain jika t[1] == "(" maka:
+            parse_expr(state)
+            makan(state)
+        selain jika t[1] == "benar" atau t[1] == "salah" maka:
+            pancar(state, "PUSH " + t[1])
+        selain jika mengandung(["teks", "haram", "taubat", "tabayyun"], t[1]) maka:
+            makan(state)
+            parse_expr(state)
+            makan(state)
+            peta = {"teks": "TEKS", "haram": "HARAM", "taubat": "TAUBAT", "tabayyun": "TABAYYUN"}
+            pancar(state, peta[t[1]])
+        selain:
+            pancar(state, "LOAD " + t[1])
+
+    ayat kompilasi_expr(state, s):
+        state["token"] = tokenisasi(s)
+        state["pos"] = 0
+        parse_expr(state)
+
+    # ---------- pernyataan ----------
+    ayat indentasi(baris):
+        n = 0
+        ulangi selama n < panjang(baris) dan baris[n] == " ":
+            n = n + 1
+        kembali n
+
+    ayat cari_sama_dengan(s):
+        i = 0
+        ulangi selama i + 2 < panjang(s):
+            jika potong(s, i, i + 3) == " = " maka:
+                kembali i
+            i = i + 1
+        kembali 0 - 1
+
+    ayat parse_blok(state, indent_min):
+        ulangi selama state["pos_baris"] < panjang(state["baris"]):
+            mentah = state["baris"][state["pos_baris"]]
+            isi = rapikan(mentah)
+            jika panjang(isi) == 0 atau potong(isi, 0, 7) == "tafsir:" atau potong(isi, 0, 1) == "#" maka:
+                state["pos_baris"] = state["pos_baris"] + 1
+            selain jika indentasi(mentah) <= indent_min maka:
+                kembali 0
+            selain:
+                parse_pernyataan(state)
+
+    ayat parse_pernyataan(state):
+        mentah = state["baris"][state["pos_baris"]]
+        isi = rapikan(mentah)
+        ind = indentasi(mentah)
+        state["pos_baris"] = state["pos_baris"] + 1
+        jika isi == "bismillah" maka:
+            pancar(state, "BISMILLAH")
+        selain jika potong(isi, 0, 5) == "niat:" maka:
+            sisa = rapikan(potong(isi, 5, panjang(isi)))
+            pancar(state, "NIAT " + potong(sisa, 1, panjang(sisa) - 1))
+        selain jika potong(isi, 0, 6) == "surah " maka:
+            parse_blok(state, ind)
+        selain jika isi == "ayat utama:" maka:
+            parse_blok(state, ind)
+        selain jika potong(isi, 0, 5) == "ayat " maka:
+            state["galat"] = "compiler subset hanya mendukung ayat utama"
+        selain jika potong(isi, 0, 5) == "jika " dan potong(isi, panjang(isi) - 5, panjang(isi)) == "maka:" maka:
+            expr = potong(isi, 5, panjang(isi) - 5)
+            kompilasi_expr(state, rapikan(expr))
+            l_selain = label_baru(state, "selain_")
+            l_akhir = label_baru(state, "akhir_jika_")
+            pancar(state, "JZ " + l_selain)
+            parse_blok(state, ind)
+            pancar(state, "JMP " + l_akhir)
+            pancar(state, l_selain + ":")
+            # selain / selain jika pada indentasi yang sama?
+            jika state["pos_baris"] < panjang(state["baris"]) maka:
+                mentah2 = state["baris"][state["pos_baris"]]
+                isi2 = rapikan(mentah2)
+                jika indentasi(mentah2) == ind dan potong(isi2, 0, 6) == "selain" maka:
+                    jika isi2 == "selain:" maka:
+                        state["pos_baris"] = state["pos_baris"] + 1
+                        parse_blok(state, ind)
+                    selain:
+                        # selain jika ... -> perlakukan sebagai jika bersarang
+                        semua_baris = state["baris"]
+                        semua_baris[state["pos_baris"]] = potong(mentah2, 0, ind) + "jika " + potong(isi2, 12, panjang(isi2))
+                        parse_pernyataan(state)
+            pancar(state, l_akhir + ":")
+        selain jika potong(isi, 0, 7) == "ulangi " dan potong(isi, panjang(isi) - 5, panjang(isi)) == "kali:" maka:
+            expr = rapikan(potong(isi, 7, panjang(isi) - 5))
+            pencacah = label_baru(state, "__ulang")
+            l_mulai = label_baru(state, "ulang_mulai_")
+            l_akhir = label_baru(state, "ulang_akhir_")
+            pancar(state, "PUSH 0")
+            pancar(state, "STORE " + pencacah)
+            pancar(state, l_mulai + ":")
+            pancar(state, "LOAD " + pencacah)
+            kompilasi_expr(state, expr)
+            pancar(state, "LT")
+            pancar(state, "JZ " + l_akhir)
+            state["loop"] = tambah(state["loop"], l_akhir)
+            parse_blok(state, ind)
+            state["loop"] = potong(state["loop"], 0, panjang(state["loop"]) - 1)
+            pancar(state, "LOAD " + pencacah)
+            pancar(state, "PUSH 1")
+            pancar(state, "ADD")
+            pancar(state, "STORE " + pencacah)
+            pancar(state, "JMP " + l_mulai)
+            pancar(state, l_akhir + ":")
+        selain jika potong(isi, 0, 14) == "ulangi selama " maka:
+            expr = rapikan(potong(isi, 14, panjang(isi) - 1))
+            l_mulai = label_baru(state, "selama_mulai_")
+            l_akhir = label_baru(state, "selama_akhir_")
+            pancar(state, l_mulai + ":")
+            kompilasi_expr(state, expr)
+            pancar(state, "JZ " + l_akhir)
+            state["loop"] = tambah(state["loop"], l_akhir)
+            parse_blok(state, ind)
+            state["loop"] = potong(state["loop"], 0, panjang(state["loop"]) - 1)
+            pancar(state, "JMP " + l_mulai)
+            pancar(state, l_akhir + ":")
+        selain jika isi == "berhenti" maka:
+            pancar(state, "JMP " + state["loop"][panjang(state["loop"]) - 1])
+        selain jika potong(isi, 0, 5) == "ucap(" maka:
+            kompilasi_expr(state, potong(isi, 5, panjang(isi) - 1))
+            pancar(state, "UCAP")
+        selain jika potong(isi, 0, 12) == "hisab.catat(" maka:
+            kompilasi_expr(state, potong(isi, 12, panjang(isi) - 1))
+            pancar(state, "HISAB")
+        selain:
+            pos_eq = cari_sama_dengan(isi)
+            jika pos_eq < 0 maka:
+                state["galat"] = "pernyataan tidak dikenal compiler: " + isi
+            selain:
+                kiri = rapikan(potong(isi, 0, pos_eq))
+                kanan = rapikan(potong(isi, pos_eq + 3, panjang(isi)))
+                jika potong(kiri, 0, 7) == "amanah " maka:
+                    nama = rapikan(potong(kiri, 7, panjang(kiri)))
+                    jika mengandung(nama, ": halal") maka:
+                        nama = rapikan(potong(nama, 0, panjang(nama) - 7))
+                        pancar(state, "AMANAH_HALAL " + nama)
+                    selain:
+                        pancar(state, "AMANAH " + nama)
+                    kompilasi_expr(state, kanan)
+                    pancar(state, "STORE " + nama)
+                selain:
+                    kompilasi_expr(state, kanan)
+                    pancar(state, "STORE " + kiri)
+
+    ayat utama:
+        a = argumen()
+        jika panjang(a) == 0 maka:
+            ucap("Pakai: theones sistem/compiler.ones program.ones > program.tbc")
+        selain:
+            jalur = taubat(a[0])
+            isi = ""
+            tawakkal:
+                isi = baca_berkas(jalur)
+            jika_gagal galat_baca:
+                isi = baca_berkas("../" + jalur)
+            state = {"baris": pisah(isi, "\n"), "pos_baris": 0, "keluar": [], "token": [], "pos": 0, "hitung_label": 0, "loop": [], "galat": ""}
+            parse_blok(state, 0 - 1)
+            jika panjang(state["galat"]) > 0 maka:
+                ucap(taubat("GALAT KOMPILER: " + state["galat"]))
+            selain:
+                pancar(state, "HALT")
+                untuk setiap b dalam state["keluar"]:
+                    ucap(halal(b))

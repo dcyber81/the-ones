@@ -1,0 +1,17 @@
+BISMILLAH
+NIAT memanggil subrutin bagian waris
+AMANAH harta
+PUSH 120000000
+STORE harta
+LOAD harta
+PUSH 1
+PUSH 8
+CALL bagian
+UCAP
+PUSH_TEKS bagian istri terhitung di VM
+HISAB
+HALT
+bagian:
+DIV
+MUL
+RET
