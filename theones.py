@@ -19,14 +19,23 @@ selfhost/theones.ones; berkas ini adalah runtime bootstrap-nya.
 
 import ast
 import datetime
+import gzip
 import hashlib
+import hmac
 import html as _html
+import http.client
+import io
+import ipaddress
 import json
 import os
 import difflib
 import re
+import socket
+import ssl
 import sys
 import threading
+import time
+import urllib.parse
 from fractions import Fraction
 from pathlib import Path
 
@@ -146,7 +155,14 @@ def _bekukan(nilai):
     """Salinan mendalam yang beku dari sebuah Nilai (untuk amanah):
     daftar/kamus bersarang ikut beku; aslinya tidak ikut membeku."""
     isi = nilai.isi
-    if isinstance(isi, list):
+    if isinstance(isi, ObjekNilai):
+        # Objek amanah: salinan dengan semua medan beku mendalam dan
+        # penulisan medan ditolak; objek aslinya tidak ikut membeku.
+        isi = ObjekNilai(
+            isi.kelas,
+            {k: _bekukan(v) for k, v in isi.medan.items()},
+            beku=True)
+    elif isinstance(isi, list):
         isi = DaftarBeku(_bekukan(e) if isinstance(e, Nilai)
                          else Nilai(e) for e in isi)
     elif isinstance(isi, dict):
@@ -168,6 +184,44 @@ class AyatNilai:
         self.badan = badan
         self.env = env
         self.baris = baris
+
+
+class KelasNilai:
+    """Kelas sebagai nilai (v0.5): deklarasi medan (sebagian amanah)
+    dan metode ayat yang menangkap lingkungan definisi kelas."""
+
+    __slots__ = ("nama", "medan", "metode", "env", "baris")
+
+    def __init__(self, nama, medan, metode, env, baris):
+        self.nama = nama
+        self.medan = medan      # [(nama, adalah_amanah), ...] berurutan
+        self.metode = metode    # nama -> AyatNilai (parameter[0]=self)
+        self.env = env
+        self.baris = baris
+
+
+class ObjekNilai:
+    """Objek dari sebuah kelas: nilai medan-medan nya. Medan amanah
+    dibekukan mendalam saat instansiasi dan tidak bisa ditulis ulang;
+    `beku=True` (objek di dalam amanah) menolak semua penulisan."""
+
+    __slots__ = ("kelas", "medan", "beku")
+
+    def __init__(self, kelas, medan, beku=False):
+        self.kelas = kelas
+        self.medan = medan      # nama -> Nilai
+        self.beku = beku
+
+
+class MetodeTerikat:
+    """Metode yang sudah terikat ke objeknya (obj.metode sebagai
+    nilai, bisa diteruskan dan dipanggil kemudian)."""
+
+    __slots__ = ("objek", "ayat")
+
+    def __init__(self, objek, ayat):
+        self.objek = objek      # Nilai berisi ObjekNilai
+        self.ayat = ayat        # AyatNilai metode
 
 
 def _gabung_haram(*nilai):
@@ -198,6 +252,17 @@ def format_nilai(nilai):
             else f"{kunci}: {format_nilai(nilai)}"
             for kunci, nilai in isi.items())
         return "{" + pasangan + "}"
+    if isinstance(isi, ObjekNilai):
+        bagian = ", ".join(
+            f"{nama}={format_nilai(isi.medan[nama])}"
+            for nama, _ in isi.kelas.medan)
+        return f"{isi.kelas.nama}({bagian})"
+    if isinstance(isi, KelasNilai):
+        return f"<kelas {isi.nama}>"
+    if isinstance(isi, MetodeTerikat):
+        return f"<metode {isi.objek.isi.kelas.nama}.{isi.ayat.nama}>"
+    if isinstance(isi, AyatNilai):
+        return f"<ayat {isi.nama}>"
     return str(isi)
 
 
@@ -221,6 +286,7 @@ KATA_KUNCI = {
     "ulangi", "kali", "selama", "dalam", "untuk", "setiap", "amanah",
     "kembali", "tawakkal", "jika_gagal", "berhenti", "lanjut", "benar",
     "salah", "dan", "atau", "tidak", "halal", "tafsir", "impor",
+    "kelas", "medan",
 }
 
 _TOKEN_RE = re.compile(r"""
@@ -456,6 +522,9 @@ class Parser:
         if self.cocok_nama("ayat"):
             return self.parse_ayat()
 
+        if self.cocok_nama("kelas"):
+            return self.parse_kelas()
+
         if self.cocok_nama("jika"):
             return self.parse_jika()
 
@@ -524,6 +593,20 @@ class Parser:
             self.harap_newline()
             return ("tugas_indeks", t.baris, nama, kunci, expr)
 
+        # penugasan medan objek: nama.medan = expr
+        if (t.jenis == "NAMA"
+                and self.lihat(1).jenis == "OP" and self.lihat(1).nilai == "."
+                and self.lihat(2).jenis == "NAMA"
+                and self.lihat(3).jenis == "OP"
+                and self.lihat(3).nilai == "="):
+            nama = self.ambil().nilai
+            self.ambil()  # .
+            medan = self.ambil().nilai
+            self.ambil()  # =
+            expr = self.parse_expr()
+            self.harap_newline()
+            return ("tugas_medan", t.baris, nama, medan, expr)
+
         # penugasan: nama = expr
         if t.jenis == "NAMA" and self.lihat(1).jenis == "OP" and self.lihat(1).nilai == "=":
             nama = self.ambil().nilai
@@ -556,6 +639,73 @@ class Parser:
         self.harap_newline()
         isi = self.parse_blok()
         return ("ayat", baris, nama, parameter, isi)
+
+    def parse_kelas(self):
+        """kelas Nama:  (v0.5, objek amanah)
+               medan x
+               amanah medan y
+               ayat metode(self, ...):
+                   ...
+        Instansiasi Nama(...) posisional sesuai urutan medan."""
+        baris = self.harap_nama("kelas").baris
+        nama = self.harap_nama(
+            pesan="Setelah 'kelas' diharapkan nama kelas").nilai
+        self.harap_op(":", "Setelah nama kelas diharapkan ':'")
+        self.harap_newline()
+        t = self.lihat()
+        if t.jenis != "INDENT":
+            raise GalatTheOnes(
+                "Diharapkan blok menjorok (indentasi) isi kelas", t.baris)
+        self.ambil()
+        medan = []
+        metode = []
+        terlihat = set()
+        while self.lihat().jenis not in ("DEDENT", "EOF"):
+            t = self.lihat()
+            amanah_medan = False
+            if self.cocok_nama("amanah"):
+                self.ambil()
+                amanah_medan = True
+                t = self.lihat()
+            if self.cocok_nama("medan"):
+                baris_medan = self.ambil().baris
+                nama_medan = self.harap_nama(
+                    pesan="Setelah 'medan' diharapkan nama medan").nilai
+                self.harap_newline()
+                if nama_medan in terlihat:
+                    raise GalatTheOnes(
+                        f"Nama '{nama_medan}' dipakai dua kali di kelas "
+                        f"{nama}", baris_medan)
+                terlihat.add(nama_medan)
+                medan.append((nama_medan, amanah_medan))
+            elif not amanah_medan and self.cocok_nama("ayat"):
+                _, baris_m, nama_m, parameter, badan = self.parse_ayat()
+                if not parameter:
+                    raise GalatTheOnes(
+                        f"Metode '{nama_m}' harus menerima objeknya "
+                        "sebagai parameter pertama, mis. "
+                        f"ayat {nama_m}(self):", baris_m,
+                        inggris=f"Method '{nama_m}' must take the "
+                                "object as its first parameter (self)")
+                if nama_m in terlihat:
+                    raise GalatTheOnes(
+                        f"Nama '{nama_m}' dipakai dua kali di kelas "
+                        f"{nama}", baris_m)
+                terlihat.add(nama_m)
+                metode.append((nama_m, parameter, badan, baris_m))
+            else:
+                raise GalatTheOnes(
+                    "Di dalam kelas hanya boleh 'medan x', "
+                    "'amanah medan x', atau 'ayat metode(self, ...)'; "
+                    f"ditemukan {t.nilai!r}", t.baris,
+                    inggris="Inside a kelas only 'medan x', "
+                            "'amanah medan x', or "
+                            "'ayat metode(self, ...)' are allowed")
+        if self.lihat().jenis == "DEDENT":
+            self.ambil()
+        if not medan and not metode:
+            raise GalatTheOnes(f"Kelas {nama} kosong", baris)
+        return ("kelas", baris, nama, medan, metode)
 
     def parse_jika(self):
         baris = self.harap_nama("jika").baris
@@ -834,6 +984,10 @@ class Interpreter:
         jalur_log = os.environ.get("THEONES_HISAB_LOG")
         self.hisab_log = (Path(jalur_log) if jalur_log
                           else self.akar_program / "hisab.log")
+        # Kunci HMAC hisab (v0.5): THEONES_HISAB_KEY, atau berkas
+        # THEONES_HISAB_KEY_FILE, atau hisab.key di samping log.
+        # Amanah: kunci tidak pernah dicetak/ditulis ke log.
+        self._hisab_kunci = self._muat_kunci_hisab()
         self._hisab_terakhir = self._baca_hash_terakhir()
         self._hisab_galat = None
         # Batas eksekusi (spesifikasi inti §8): program yang melampaui
@@ -856,6 +1010,19 @@ class Interpreter:
         except ValueError:
             return bawaan
         return nilai if nilai > 0 else None
+
+    def _muat_kunci_hisab(self):
+        kunci = os.environ.get("THEONES_HISAB_KEY")
+        if kunci:
+            return kunci.encode("utf-8")
+        berkas_kunci = os.environ.get("THEONES_HISAB_KEY_FILE")
+        calon = (Path(berkas_kunci) if berkas_kunci
+                 else self.hisab_log.parent / "hisab.key")
+        try:
+            isi = calon.read_bytes().strip()
+        except OSError:
+            return None
+        return isi or None
 
     # -- sandbox berkas -------------------------------------------------------
     def _jalur_aman(self, jalur, baris, untuk_tulis=False):
@@ -899,6 +1066,13 @@ class Interpreter:
         return hashlib.sha256(
             f"{sebelum}|{waktu}|{catatan}".encode("utf-8")).hexdigest()
 
+    def _tanda_hisab(self, kepala_rantai):
+        """HMAC-SHA256 atas kepala rantai (hash entri ini, yang
+        sendiri mengikat seluruh rantai sebelumnya)."""
+        return hmac.new(self._hisab_kunci,
+                        f"hisab:{kepala_rantai}".encode("utf-8"),
+                        hashlib.sha256).hexdigest()
+
     def _catat_hisab(self, catatan):
         waktu = datetime.datetime.now().astimezone().isoformat(
             timespec="seconds")
@@ -906,6 +1080,8 @@ class Interpreter:
         h = self._hash_hisab(sebelum, waktu, catatan)
         entri = {"waktu": waktu, "catatan": catatan,
                  "sebelum": sebelum, "hash": h}
+        if self._hisab_kunci:
+            entri["tanda"] = self._tanda_hisab(h)
         self.hisab.append(entri)
         self._hisab_terakhir = h
         try:
@@ -915,7 +1091,13 @@ class Interpreter:
             self._hisab_galat = galat.strerror
 
     def _verifikasi_hisab(self):
-        """Periksa rantai hash log hisab persisten: benar bila utuh."""
+        """Periksa rantai hash log hisab persisten: benar bila utuh.
+
+        Bila kunci HMAC tersedia, SETIAP entri juga wajib bertanda
+        tangan sah — entri tanpa tanda (mis. ditulis ulang penyerang
+        tanpa kunci, atau log lama sebelum kunci dipasang) gagal.
+        Tanpa kunci hanya rantai yang diperiksa (tamper-evident
+        saja; tanda yang ada tidak bisa dinilai)."""
         sebelum = "0" * 64
         try:
             with open(self.hisab_log, encoding="utf-8") as f:
@@ -929,8 +1111,15 @@ class Interpreter:
                             sebelum, entri.get("waktu", ""),
                             entri.get("catatan", "")):
                         return False
+                    if self._hisab_kunci:
+                        tanda = entri.get("tanda")
+                        if not isinstance(tanda, str) or \
+                                not hmac.compare_digest(
+                                    tanda,
+                                    self._tanda_hisab(entri["hash"])):
+                            return False
                     sebelum = entri["hash"]
-        except (OSError, ValueError):
+        except (OSError, ValueError, KeyError, TypeError):
             return False
         return True
 
@@ -1042,6 +1231,56 @@ class Interpreter:
             env.variabel[nama] = (
                 Nilai(AyatNilai(nama, parameter, badan, env, baris)),
                 False)
+            return
+        if jenis == "kelas":
+            _, _, nama, medan, metode = node
+            kelas = KelasNilai(
+                nama, medan,
+                {nama_m: AyatNilai(nama_m, parameter, badan, env,
+                                   baris_m)
+                 for nama_m, parameter, badan, baris_m in metode},
+                env, baris)
+            env.variabel[nama] = (Nilai(kelas), False)
+            return
+        if jenis == "tugas_medan":
+            _, _, nama, medan, expr = node
+            ada = env.cari(nama)
+            if ada is None:
+                raise GalatTheOnes(
+                    f"Variabel '{nama}' belum dideklarasikan", baris,
+                    inggris=f"Variable '{nama}' is not declared yet")
+            objek = ada[0].isi
+            if not isinstance(objek, ObjekNilai):
+                raise GalatTheOnes(
+                    f"'{nama}' bukan objek kelas, tidak punya medan "
+                    f"'{medan}'", baris,
+                    inggris=f"'{nama}' is not a class object and has "
+                            f"no field '{medan}'")
+            deklarasi = dict(objek.kelas.medan)
+            if medan not in deklarasi:
+                raise GalatTheOnes(
+                    f"Kelas {objek.kelas.nama} tidak punya medan "
+                    f"'{medan}'", baris,
+                    inggris=f"Class {objek.kelas.nama} has no field "
+                            f"'{medan}'",
+                    petunjuk="Medan yang ada: " + ", ".join(
+                        n for n, _ in objek.kelas.medan))
+            if objek.beku:
+                raise GalatTheOnes(
+                    f"Objek {objek.kelas.nama} ini adalah amanah "
+                    "(beku) dan medannya tidak boleh diubah", baris,
+                    inggris="This object is a frozen amanah; its "
+                            "fields cannot be changed")
+            if deklarasi[medan]:
+                raise GalatTheOnes(
+                    f"Medan '{medan}' adalah amanah dan tidak boleh "
+                    "diubah", baris,
+                    inggris=f"Field '{medan}' is an amanah (trust) "
+                            "and cannot be changed")
+            nilai = self.nilai_expr(expr, env)
+            objek.medan[medan] = nilai
+            ada[0].haram = ada[0].haram or nilai.haram
+            ada[0].luar = ada[0].luar or nilai.luar
             return
         if jenis == "impor":
             self.eksekusi_impor(node[2], baris)
@@ -1325,12 +1564,32 @@ class Interpreter:
                 return elemen
             return _turunan(elemen, wadah)
         if jenis == "atribut":
-            # Satu-satunya atribut bawaan: hisab.catat
             _, _, objek_node, atribut = node
+            # Atribut bawaan: hisab.catat / hisab.verifikasi
             if objek_node[0] == "nama" and objek_node[2] == "hisab" and atribut == "catat":
                 return Nilai(("__hisab_catat__",))
             if objek_node[0] == "nama" and objek_node[2] == "hisab" and atribut == "verifikasi":
                 return Nilai(("__hisab_verifikasi__",))
+            objek = self.nilai_expr(objek_node, env)
+            if isinstance(objek.isi, ObjekNilai):
+                if atribut in objek.isi.medan:
+                    elemen = objek.isi.medan[atribut]
+                    elemen.haram = elemen.haram or objek.haram
+                    elemen.luar = elemen.luar or objek.luar
+                    return elemen
+                if atribut in objek.isi.kelas.metode:
+                    return Nilai(MetodeTerikat(
+                        objek, objek.isi.kelas.metode[atribut]),
+                        haram=objek.haram, luar=objek.luar)
+                raise GalatTheOnes(
+                    f"Kelas {objek.isi.kelas.nama} tidak punya medan/"
+                    f"metode '{atribut}'", baris,
+                    inggris=f"Class {objek.isi.kelas.nama} has no "
+                            f"field/method '{atribut}'",
+                    petunjuk="Medan: " + ", ".join(
+                        n for n, _ in objek.isi.kelas.medan)
+                    + "; metode: " + ", ".join(
+                        objek.isi.kelas.metode))
             raise GalatTheOnes(f"Atribut '{atribut}' tidak dikenal", baris)
         if jenis == "panggil":
             return self.panggil(node, env)
@@ -1391,6 +1650,13 @@ class Interpreter:
                         "hisab.verifikasi() tidak membutuhkan argumen",
                         baris)
                 return Nilai(self._verifikasi_hisab())
+            if isinstance(penanda.isi, MetodeTerikat):
+                return self.panggil_closure(
+                    penanda.isi.ayat,
+                    [penanda.isi.objek, *argumen], baris)
+            raise GalatTheOnes(
+                "Hanya ayat/metode/fungsi bawaan yang bisa dipanggil",
+                baris)
 
         if fungsi_node[0] == "nama" and fungsi_node[2] == "halal":
             raise GalatTheOnes(
@@ -1404,11 +1670,22 @@ class Interpreter:
             fungsi = self.nilai_expr(fungsi_node, env)
             if isinstance(fungsi.isi, AyatNilai):
                 return self.panggil_closure(fungsi.isi, argumen, baris)
+            if isinstance(fungsi.isi, MetodeTerikat):
+                return self.panggil_closure(
+                    fungsi.isi.ayat, [fungsi.isi.objek, *argumen],
+                    baris)
+            if isinstance(fungsi.isi, KelasNilai):
+                return self.buat_objek(fungsi.isi, argumen, baris)
             raise GalatTheOnes("Hanya ayat/fungsi bawaan yang bisa dipanggil", baris)
         nama = fungsi_node[2]
         ada = env.cari(nama)
         if ada is not None and isinstance(ada[0].isi, AyatNilai):
             return self.panggil_closure(ada[0].isi, argumen, baris)
+        if ada is not None and isinstance(ada[0].isi, MetodeTerikat):
+            return self.panggil_closure(
+                ada[0].isi.ayat, [ada[0].isi.objek, *argumen], baris)
+        if ada is not None and isinstance(ada[0].isi, KelasNilai):
+            return self.buat_objek(ada[0].isi, argumen, baris)
 
         builtin = {
             "ucap": self.builtin_ucap,
@@ -1421,6 +1698,7 @@ class Interpreter:
             "angka": self.builtin_angka,
             "masukan": self.builtin_masukan,
             "baca_berkas": self.builtin_baca_berkas,
+            "ambil_url": self.builtin_ambil_url,
             "argumen": self.builtin_argumen,
             "tambah": self.builtin_tambah,
             "potong": self.builtin_potong,
@@ -1446,6 +1724,25 @@ class Interpreter:
         if nama in self.ayat:
             return self.panggil_ayat(nama, argumen, baris)
         raise GalatTheOnes(f"Ayat/fungsi '{nama}' tidak ditemukan", baris)
+
+    def buat_objek(self, kelas, argumen, baris):
+        """Nama(...) — instansiasi posisional sesuai urutan medan.
+        Medan amanah dibekukan mendalam (seperti amanah variabel)."""
+        if len(argumen) != len(kelas.medan):
+            raise GalatTheOnes(
+                f"Kelas {kelas.nama} membutuhkan {len(kelas.medan)} "
+                f"argumen medan ({', '.join(n for n, _ in kelas.medan)}), "
+                f"diberikan {len(argumen)}", baris,
+                inggris=f"Class {kelas.nama} needs "
+                        f"{len(kelas.medan)} field argument(s), got "
+                        f"{len(argumen)}")
+        medan = {}
+        for (nama_medan, amanah_medan), nilai in zip(kelas.medan,
+                                                    argumen):
+            medan[nama_medan] = _bekukan(nilai) if amanah_medan else nilai
+        return Nilai(ObjekNilai(kelas, medan),
+                     haram=_gabung_haram(*argumen),
+                     luar=any(a.luar for a in argumen))
 
     def panggil_closure(self, closure, argumen, baris):
         if len(argumen) != len(closure.parameter):
@@ -1573,6 +1870,17 @@ class Interpreter:
         return Nilai(self._bersihkan(nilai.isi, konteks), haram=False)
 
     def _bersihkan(self, isi, konteks="teks"):
+        if isinstance(isi, ObjekNilai):
+            # Objek hasil taubat: salinan dengan medan dibersihkan
+            # satu per satu; status amanah/beku dipertahankan.
+            deklarasi = dict(isi.kelas.medan)
+            medan = {}
+            for k, v in isi.medan.items():
+                bersih = Nilai(self._bersihkan(v.isi, konteks),
+                               haram=False)
+                medan[k] = _bekukan(bersih) if deklarasi.get(k) \
+                    else bersih
+            return ObjekNilai(isi.kelas, medan, beku=isi.beku)
         if isinstance(isi, str):
             return self._sanitasi_teks(isi, konteks)
         if isinstance(isi, list):
@@ -1667,6 +1975,214 @@ class Interpreter:
                 f"Tidak bisa membaca berkas {nilai.isi}: {galat.strerror}",
                 baris)
         return Nilai(isi, haram=True, luar=True)
+
+    # -- jaringan dengan tabayyun (v0.5) ---------------------------------------
+    _AMBIL_BATAS_BYTE = 1024 * 1024   # 1 MB
+    _AMBIL_BATAS_DETIK = 5.0
+    _AMBIL_MAKS_ALIHAN = 5
+
+    def builtin_ambil_url(self, argumen, baris):
+        """ambil_url(url) — ambil teks dari jaringan (tabayyun /
+        laa tufsidu: jangan merusak, jangan percaya buta).
+
+        Aturan: hanya https (port 443); pengecualian uji eksplisit
+        http://127.0.0.1 dan http://localhost untuk server lokal.
+        URL haram ditolak (verifikasi dulu). Penjaga SSRF: nama host
+        diselesaikan dan SEMUA IP hasilnya harus publik — privat/
+        loopback/link-local/multicast/reserved ditolak, termasuk
+        pada setiap pengalihan (redirect). Koneksi dibuat ke IP
+        yang sudah diperiksa itu (bukan resolusi kedua), dengan
+        SNI + verifikasi sertifikat atas nama host aslinya, jadi
+        celah DNS-rebinding antara periksa dan sambung tertutup.
+        Batas 5 detik total dan 1 MB; hasil selalu haram + luar."""
+        nilai = self._satu_argumen("ambil_url", argumen, baris)
+        if not isinstance(nilai.isi, str):
+            raise GalatTheOnes("ambil_url() membutuhkan URL teks", baris)
+        if nilai.haram:
+            raise GalatTheOnes(
+                "URL haram tidak boleh diambil. Verifikasi dengan "
+                "tabayyun(x, pemeriksa) lalu taubat() dulu", baris,
+                inggris="An unverified (haram) URL may not be "
+                        "fetched; verify with tabayyun(x, pemeriksa) "
+                        "and clean with taubat() first")
+        tenggat = time.monotonic() + self._AMBIL_BATAS_DETIK
+        url = nilai.isi.strip()
+        # Pengecualian uji lokal hanya berlaku bila URL AWAL memang
+        # lokal: server publik tidak boleh mengalihkan program ke
+        # layanan lokal (itu SSRF lewat pengalihan).
+        awal = urllib.parse.urlsplit(url)
+        asal_lokal = (awal.scheme.lower() == "http"
+                      and (awal.hostname or "").lower()
+                      in ("127.0.0.1", "localhost"))
+        for _ in range(self._AMBIL_MAKS_ALIHAN + 1):
+            status, kepala, badan = self._ambil_sekali(
+                url, baris, tenggat, izinkan_lokal=asal_lokal)
+            if status in (301, 302, 303, 307, 308):
+                lokasi = kepala.get("location")
+                if not lokasi:
+                    raise GalatTheOnes(
+                        f"Pengalihan HTTP {status} tanpa tujuan",
+                        baris)
+                # Tujuan pengalihan diperiksa ulang penuh di putaran
+                # berikutnya: skema, host, dan IP-nya.
+                url = urllib.parse.urljoin(url, lokasi)
+                continue
+            if not 200 <= status < 300:
+                raise GalatTheOnes(
+                    f"ambil_url gagal: HTTP {status} dari "
+                    f"{urllib.parse.urlsplit(url).hostname}", baris,
+                    inggris=f"ambil_url failed: HTTP {status}")
+            if kepala.get("content-encoding", "").lower() == "gzip":
+                try:
+                    with gzip.GzipFile(fileobj=io.BytesIO(badan)) as gz:
+                        badan = gz.read(self._AMBIL_BATAS_BYTE + 1)
+                except OSError:
+                    raise GalatTheOnes(
+                        "Isi gzip dari server tidak valid", baris)
+                if len(badan) > self._AMBIL_BATAS_BYTE:
+                    raise GalatTheOnes(
+                        "Isi URL melebihi batas 1 MB; ditolak", baris)
+            return Nilai(badan.decode("utf-8", errors="replace"),
+                         haram=True, luar=True)
+        raise GalatTheOnes(
+            "Terlalu banyak pengalihan (maks "
+            f"{self._AMBIL_MAKS_ALIHAN})", baris)
+
+    def _periksa_url(self, url, baris, izinkan_lokal=False):
+        """Validasi skema/host/port; kembalikan
+        (skema, host, port, jalur_query, daftar_ip_terverifikasi)."""
+        if any(ord(c) <= 32 or ord(c) == 127 or c == "\\"
+               for c in url):
+            raise GalatTheOnes(
+                "URL mengandung spasi/karakter kontrol; ditolak",
+                baris)
+        bagian = urllib.parse.urlsplit(url)
+        skema = bagian.scheme.lower()
+        host = (bagian.hostname or "").lower()
+        uji_lokal = (izinkan_lokal and skema == "http"
+                     and host in ("127.0.0.1", "localhost"))
+        if skema != "https" and not uji_lokal:
+            raise GalatTheOnes(
+                "ambil_url hanya menerima https:// (pengecualian uji: "
+                "http://127.0.0.1 dan http://localhost); "
+                f"skema/host {skema}://{host} ditolak", baris,
+                inggris="ambil_url only accepts https:// (test "
+                        "exception: http://127.0.0.1 and "
+                        "http://localhost)")
+        if not host:
+            raise GalatTheOnes("URL tanpa nama host ditolak", baris)
+        if bagian.username or bagian.password:
+            raise GalatTheOnes(
+                "URL berisi nama pengguna/sandi ditolak", baris,
+                inggris="URLs with embedded credentials are refused")
+        try:
+            port = bagian.port
+        except ValueError:
+            raise GalatTheOnes("Port URL tidak valid", baris)
+        if skema == "https":
+            if port is not None and port != 443:
+                raise GalatTheOnes(
+                    "ambil_url https hanya port 443", baris)
+            port = 443
+        else:
+            port = port or 80
+        jalur = bagian.path or "/"
+        if bagian.query:
+            jalur += "?" + bagian.query
+        # Penjaga SSRF: selesaikan host, periksa semua IP.
+        try:
+            hasil_dns = socket.getaddrinfo(host, port,
+                                           proto=socket.IPPROTO_TCP)
+        except OSError:
+            raise GalatTheOnes(
+                f"Nama host {host} tidak bisa diselesaikan", baris)
+        ip_list = []
+        for keluarga, _, _, _, alamat in hasil_dns:
+            ip = ipaddress.ip_address(alamat[0])
+            if ip not in ip_list:
+                ip_list.append(ip)
+        if not ip_list:
+            raise GalatTheOnes(
+                f"Nama host {host} tidak punya alamat IP", baris)
+        if not uji_lokal:
+            for ip in ip_list:
+                if (ip.is_private or ip.is_loopback
+                        or ip.is_link_local or ip.is_multicast
+                        or ip.is_reserved or ip.is_unspecified):
+                    raise GalatTheOnes(
+                        f"Alamat {host} mengarah ke IP non-publik "
+                        f"({ip}); ditolak (penjaga SSRF)", baris,
+                        inggris=f"{host} resolves to a non-public IP "
+                                f"({ip}); refused (SSRF guard)")
+        return skema, host, port, jalur, ip_list
+
+    def _ambil_sekali(self, url, baris, tenggat, izinkan_lokal=False):
+        """Satu permintaan GET ke IP terverifikasi; kembalikan
+        (status, kepala_dict, badan_bytes <= batas+1)."""
+        skema, host, port, jalur, ip_list = self._periksa_url(
+            url, baris, izinkan_lokal=izinkan_lokal)
+        # Coba IP terverifikasi berurutan (mis. localhost ::1 lalu
+        # 127.0.0.1); kegagalan sambung saja yang boleh lanjut ke IP
+        # berikutnya — kegagalan TLS sesudah tersambung tidak.
+        soket = None
+        galat_terakhir = None
+        for ip in ip_list:
+            sisa = tenggat - time.monotonic()
+            if sisa <= 0:
+                raise GalatTheOnes(
+                    "ambil_url melewati batas waktu 5 detik", baris,
+                    inggris="ambil_url exceeded the 5 second timeout")
+            try:
+                soket = socket.create_connection((str(ip), port),
+                                                 timeout=sisa)
+                break
+            except OSError as galat:
+                galat_terakhir = galat
+        if soket is None:
+            raise GalatTheOnes(
+                f"Tidak bisa menyambung ke {host}: "
+                f"{galat_terakhir.strerror or galat_terakhir}", baris)
+        try:
+            if skema == "https":
+                konteks = ssl.create_default_context()
+                soket = konteks.wrap_socket(soket,
+                                            server_hostname=host)
+            soket.settimeout(max(0.1, tenggat - time.monotonic()))
+            host_header = f"[{host}]" if ":" in host else host
+            if (skema, port) not in (("https", 443), ("http", 80)):
+                host_header += f":{port}"
+            permintaan = (
+                f"GET {jalur} HTTP/1.1\r\n"
+                f"Host: {host_header}\r\n"
+                "User-Agent: THE-ONES/ambil_url\r\n"
+                "Accept: */*\r\n"
+                "Accept-Encoding: gzip\r\n"
+                "Connection: close\r\n\r\n")
+            soket.sendall(permintaan.encode("utf-8"))
+            respons = http.client.HTTPResponse(soket, method="GET")
+            respons.begin()
+            kepala = {k.lower(): v for k, v in respons.getheaders()}
+            badan = respons.read(self._AMBIL_BATAS_BYTE + 1)
+            if len(badan) > self._AMBIL_BATAS_BYTE:
+                raise GalatTheOnes(
+                    "Isi URL melebihi batas 1 MB; ditolak", baris,
+                    inggris="URL body exceeds the 1 MB cap; refused")
+            return respons.status, kepala, badan
+        except GalatTheOnes:
+            raise
+        except (OSError, ssl.SSLError,
+                http.client.HTTPException) as galat:
+            if time.monotonic() >= tenggat:
+                raise GalatTheOnes(
+                    "ambil_url melewati batas waktu 5 detik", baris,
+                    inggris="ambil_url exceeded the 5 second timeout")
+            raise GalatTheOnes(
+                f"ambil_url gagal dari {host}: {galat}", baris)
+        finally:
+            try:
+                soket.close()
+            except OSError:
+                pass
 
     def builtin_tulis_berkas(self, argumen, baris):
         """tulis_berkas(jalur, isi[, "tambah"]) — tulis teks di dalam
