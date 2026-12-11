@@ -524,8 +524,24 @@ surah CompilerEVM:
             kembali
         pos = cari(baris, " = ")
         jika pos >= 0 maka:
-            kiri = urai_peta(rapikan(potong(baris, 0, pos)))
+            kiri_teks = rapikan(potong(baris, 0, pos))
             kanan = rapikan(potong(baris, pos + 3, panjang(baris)))
+            jika ada_kunci(state["skalar"], kiri_teks) maka:
+                tafsir: Penugasan skalar alamat (mis. rotasi amil):
+                tafsir: amil = amil_baru -> muat nilai, PUSH slot,
+                tafsir: SSTORE. Hanya nilai bertipe alamat yang
+                tafsir: diterima. Compiler hanya menyediakan
+                tafsir: mekanismenya; siapa yang boleh menjalankannya
+                tafsir: adalah urusan penjaga di program kontrak
+                tafsir: (mis. jika pengirim != amil maka: gagal).
+                jika tipe_nilai(state, kanan) != "address" maka:
+                    state["galat"] = "penugasan skalar hanya dari nilai alamat: " + baris
+                    kembali
+                muat_nilai(state, kanan)
+                push_angka(state, state["skalar"][kiri_teks])
+                op(state, "SSTORE")
+                kembali
+            kiri = urai_peta(kiri_teks)
             slot = slot_state(state, kiri[0])
             pos_tambah = cari(kanan, " + ")
             pos_kurang = cari(kanan, " - ")
@@ -651,9 +667,11 @@ surah CompilerEVM:
                 slot_berikut = slot_berikut + 1
                 i = i + 1
             selain jika mulai_dengan(b, "amanah ") dan berakhir_dengan(b, ": alamat") maka:
-                tafsir: Skalar alamat immutable (mis. amil): slotnya
-                tafsir: diisi alamat pen-deploy oleh init code, dan
-                tafsir: tidak ada pernyataan subset yang bisa mengubahnya.
+                tafsir: Skalar alamat (mis. amil): slot storage-nya
+                tafsir: diisi alamat pen-deploy oleh init code; sesudah
+                tafsir: itu hanya pernyataan penugasan skalar di program
+                tafsir: kontrak (di bawah penjaganya sendiri) yang bisa
+                tafsir: mengubahnya, mis. rotasi amil.
                 nama = rapikan(potong(b, 7, panjang(b) - 8))
                 peta_skalar = state["skalar"]
                 peta_skalar[nama] = slot_berikut

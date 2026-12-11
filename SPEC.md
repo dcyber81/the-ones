@@ -153,10 +153,12 @@ kali10 = buat_pengali(10)
 ucap(kali10(4))    # 40
 ```
 
-Batas jujur: belum ada class/objek dan jaringan — keduanya roadmap,
-bukan fitur saat ini. Interpreter self-host mendukung ayat sebagai
-nilai untuk pemeriksa, tetapi belum menangkap variabel (closure
-penuh hanya di runtime bootstrap).
+Sejak v0.5: `kelas` dan jaringan `ambil_url()` ada di runtime
+bootstrap (lihat §16); interpreter self-host menangkap variabel
+closure dengan semantik hidup yang sama seperti bootstrap
+(paritas dites). Batas jujur: hisab-HMAC/`ambil_url`/`kelas`
+belum di self-host, dan mutasi lewat alias di self-host masih
+divergen dari bootstrap.
 
 ## 7. Halal/haram — tipe keamanan
 
@@ -393,3 +395,99 @@ Modul `.ones` di `pustaka/`, dipakai dengan `impor`:
   puluh miskin bila tidak mampu), `manasik_haji` checklist garis
   besar (kewajiban haji bagi yang mampu, Ali Imran: 97; urutan
   manasik rinci dari sunnah). Parameter biaya terbuka; bukan fatwa.
+
+## 16. Runtime v0.5 — hisab bertanda, jaringan, kelas
+
+Bagian ini menggantikan catatan "belum ada class/jaringan" di §6
+dan "jangkar kepercayaan eksternal belum ada" di §9 untuk runtime
+bootstrap `theones.py`. Interpreter self-host belum mendukung
+ketiganya (batas yang dinyatakan, menyusul).
+
+### 16.1 Hisab bertanda tangan HMAC (prinsip hisab)
+
+Bila kunci tersedia — dari `THEONES_HISAB_KEY`, berkas
+`THEONES_HISAB_KEY_FILE`, atau `hisab.key` di samping berkas log —
+setiap entri hisab mendapat medan `tanda`: HMAC-SHA256 atas kepala
+rantai (hash entri itu, yang mengikat seluruh rantai sebelumnya).
+Kunci adalah amanah: tidak pernah dicetak dan tidak ditulis ke log.
+`hisab.verifikasi()` dengan kunci memeriksa rantai **dan** tanda
+setiap entri; entri tanpa tanda atau bertanda salah (termasuk log
+lama sebelum kunci dipasang) membuat verifikasi gagal.
+
+Model ancaman, jujur: HMAC membuktikan integritas terhadap pihak
+yang **tidak** memegang kunci — penyerang yang menulis ulang
+seluruh rantai hash tetap terdeteksi karena tidak bisa memalsu
+tanda. Pemegang kunci bisa memalsukan log yang sah, jadi ini
+**bukan** non-repudiation dan bukan bukti terhadap pemegang kunci
+sendiri; untuk itu perlu tanda tangan asimetris + jangkar eksternal.
+Tanpa kunci, verifikasi hanya memeriksa rantai (tamper-evident
+saja, seperti v0.4) dan tanda yang ada tidak bisa dinilai.
+
+### 16.2 `ambil_url(url)` — jaringan dengan tabayyun
+
+Mengambil teks dari jaringan (tabayyun; *laa tufsidu* — jangan
+merusak, jangan percaya buta). Aturannya ditegakkan bahasa:
+
+- Hanya `https://` port 443. Pengecualian uji yang eksplisit:
+  `http://127.0.0.1` dan `http://localhost` (server lokal untuk
+  pengujian, hanya bila URL awal memang lokal — server publik
+  tidak boleh mengalihkan program ke layanan lokal) — selain itu
+  http ditolak.
+- URL berstatus haram ditolak sebelum diambil; verifikasi dulu
+  dengan `tabayyun(x, pemeriksa)` lalu `taubat(x)`. URL berisi
+  nama pengguna/sandi juga ditolak.
+- Penjaga SSRF: nama host diselesaikan dan **semua** IP hasilnya
+  harus publik; IP privat/loopback/link-local/multicast/reserved
+  ditolak, termasuk tujuan pengalihan (redirect, maks 5, diperiksa
+  ulang penuh tiap lompatan). Koneksi dibuat ke IP yang sudah
+  diperiksa itu — bukan resolusi kedua — dengan SNI dan verifikasi
+  sertifikat atas nama host aslinya, sehingga celah DNS-rebinding
+  antara periksa dan sambung tertutup.
+- Batas 5 detik total dan 1 MB isi; melebihi batas adalah galat,
+  bukan pemotongan diam-diam. Status HTTP bukan 2xx adalah galat.
+- Hasil selalu **haram + luar**: tidak bisa diucapkan/ditulis/
+  dicatat sebelum `tabayyun(x, pemeriksa)` lalu `taubat(x)`.
+
+Batas jujur: hanya GET teks (utf-8, karakter tak dikenal diganti),
+tanpa header/cookie/metode lain; gzip didukung.
+
+### 16.3 `kelas` — objek sebagai amanah
+
+```theones
+kelas Dompet:
+    amanah medan pemilik
+    medan saldo
+    ayat setor(self, jumlah):
+        self.saldo = self.saldo + jumlah
+        kembali self.saldo
+    ayat ringkas(self):
+        kembali self.pemilik + ": " + teks(self.saldo)
+
+d = Dompet("Miftah", 100)   # posisional, urutan medan
+ucap(d.ringkas())           # Miftah: 100
+d.saldo = 200               # medan biasa boleh ditulis
+d.pemilik = "lain"          # GALAT: medan amanah
+```
+
+- Isi kelas hanya `medan x`, `amanah medan x`, dan
+  `ayat metode(self, ...)`; nama ganda (medan/metode) ditolak,
+  metode wajib menerima objek sebagai parameter pertama (`self`).
+- Instansiasi `Nama(...)` posisional sejumlah medan; jumlah salah
+  adalah galat. Medan amanah dibekukan mendalam saat instansiasi
+  (daftar/kamus di dalamnya tidak bisa diubah lewat alias) dan
+  tidak bisa ditulis ulang, termasuk dari metode sendiri.
+- `obj.medan` membaca, `obj.medan = v` menulis medan biasa,
+  `obj.metode(args)` memanggil metode; metode terikat bisa
+  diteruskan sebagai nilai (`m = d.setor; m(25)`), dan kelas
+  adalah nilai (`K = Dompet; K(...)`).
+- Metode menangkap lingkungan tempat kelas didefinisikan (closure),
+  termasuk kelas bersarang di dalam ayat.
+- Status haram menular: objek bermedan haram berstatus haram dan
+  membaca medannya ikut haram. `amanah titipan = objek` membuat
+  salinan beku (semua medan tidak bisa ditulis); objek aslinya
+  tidak ikut membeku.
+- Kata kunci baru: `kelas`, `medan`.
+
+Batas jujur cakupan v0.5: belum ada pewarisan, nilai bawaan medan,
+argumen bernama, atau medan/metode privat; penugasan medan hanya
+bentuk sederhana `nama.medan = v`.

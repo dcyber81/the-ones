@@ -58,8 +58,10 @@ import tempfile
 _PETUNJUK = """THE ONES VM standalone — satu berkas, tanpa repo.
 
 Pakai:
-    ./theones-vm program.ones                 kompilasi lalu jalankan di VM
-    ./theones-vm program.tbc                  jalankan bytecode di VM
+    ./theones-vm program.ones [argumen...]    kompilasi lalu jalankan di VM
+    ./theones-vm program.tbc [argumen...]     jalankan bytecode di VM
+                                              (argumen diteruskan ke
+                                              argumen() program)
     ./theones-vm --kompilasi program.ones -o program.tbc
                                               kompilasi saja, tulis .tbc
     ./theones-vm --kompilasi program.ones     kompilasi saja, bytecode ke stdout
@@ -131,7 +133,8 @@ def _kompilasi(jalur_ones):
     return 0, keluar, None
 
 
-def _jalankan_tbc(jalur_tbc, direktori=None, nama_argumen=None):
+def _jalankan_tbc(jalur_tbc, direktori=None, nama_argumen=None,
+                  argumen_program=()):
     """Jalankan .tbc lewat vm.ones tertanam, teruskan stdout-nya.
 
     vm.ones sendiri selalu keluar 0 (galatnya dicatat di HISAB), jadi di
@@ -141,7 +144,7 @@ def _jalankan_tbc(jalur_tbc, direktori=None, nama_argumen=None):
         SUMBER_VM,
         direktori if direktori is not None else str(Path.cwd()),
         [nama_argumen if nama_argumen is not None
-         else _relatif_ke_cwd(jalur_tbc)])
+         else _relatif_ke_cwd(jalur_tbc)] + list(argumen_program))
     sys.stdout.write(keluar)
     if galat:
         print(galat, file=sys.stderr)
@@ -168,11 +171,15 @@ def main_standalone(argv):
         if len(args) == 3 and args[1] in ("-o", "--output", "--keluar"):
             jalur_keluar = args[2]
             args = args[:1]
-    if len(args) != 1:
+    if kompilasi_saja and len(args) != 1:
+        print(_PETUNJUK, file=sys.stderr)
+        return 2
+    if not args:
         print(_PETUNJUK, file=sys.stderr)
         return 2
 
     jalur = Path(args[0])
+    argumen_program = args[1:]
     if not jalur.is_file():
         print(f"Galat: tidak bisa membaca {jalur}: berkas tidak ada",
               file=sys.stderr)
@@ -200,7 +207,7 @@ def main_standalone(argv):
         return 0
 
     if akhiran == ".tbc":
-        return _jalankan_tbc(jalur)
+        return _jalankan_tbc(jalur, argumen_program=argumen_program)
     if akhiran == ".ones":
         kode, bytecode, galat = _kompilasi(jalur)
         if kode != 0:
@@ -212,7 +219,8 @@ def main_standalone(argv):
             nama_tbc = jalur.stem + ".tbc"
             (Path(tmp) / nama_tbc).write_text(bytecode, encoding="utf-8")
             return _jalankan_tbc(Path(tmp) / nama_tbc, direktori=tmp,
-                                 nama_argumen=nama_tbc)
+                                 nama_argumen=nama_tbc,
+                                 argumen_program=argumen_program)
     print(f"Galat: akhiran {akhiran or '(tanpa akhiran)'} tidak dikenal; "
           "pakai .ones atau .tbc", file=sys.stderr)
     return 2

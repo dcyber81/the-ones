@@ -1,0 +1,72 @@
+bismillah
+niat: "evaluator mini: fragmen interpreter yang bisa dikompilasi ke VM"
+
+tafsir: Fragmen terbesar gaya selfhost/theones.ones yang masuk
+tafsir: subset compiler v0.5: lexer/parser/evaluator ekspresi
+tafsir: hitung (recursive descent, presedensi + - * / dan kurung)
+tafsir: ditulis fungsional — posisi parser diteruskan lewat nilai
+tafsir: kembali [nilai, posisi], persis pola selfhost, karena
+tafsir: mutasi kamus state lewat alias belum didukung VM.
+tafsir: Program ini jalan langsung (theones.py) dan hasil
+tafsir: kompilasinya (evaluator-mini.tbc di VM) harus sama.
+surah EvaluatorMini:
+    ayat lewati_spasi(s, pos):
+        ulangi selama pos < panjang(s) dan s[pos] == " ":
+            pos = pos + 1
+        kembali pos
+
+    ayat parse_angka(s, pos):
+        mulai = pos
+        ulangi selama pos < panjang(s) dan mengandung("0123456789", s[pos]):
+            pos = pos + 1
+        kembali [angka(potong(s, mulai, pos)), pos]
+
+    ayat parse_faktor(s, pos):
+        pos = lewati_spasi(s, pos)
+        jika s[pos] == "(" maka:
+            hasil = parse_expr(s, pos + 1)
+            kembali [hasil[0], lewati_spasi(s, hasil[1]) + 1]
+        jika s[pos] == "-" maka:
+            hasil = parse_faktor(s, pos + 1)
+            kembali [0 - hasil[0], hasil[1]]
+        kembali parse_angka(s, pos)
+
+    ayat parse_suku(s, pos):
+        kiri = parse_faktor(s, pos)
+        nilai = kiri[0]
+        pos = lewati_spasi(s, kiri[1])
+        ulangi selama pos < panjang(s) dan (s[pos] == "*" atau s[pos] == "/"):
+            op = s[pos]
+            kanan = parse_faktor(s, pos + 1)
+            jika op == "*" maka:
+                nilai = nilai * kanan[0]
+            selain:
+                nilai = nilai / kanan[0]
+            pos = lewati_spasi(s, kanan[1])
+        kembali [nilai, pos]
+
+    ayat parse_expr(s, pos):
+        kiri = parse_suku(s, pos)
+        nilai = kiri[0]
+        pos = lewati_spasi(s, kiri[1])
+        ulangi selama pos < panjang(s) dan (s[pos] == "+" atau s[pos] == "-"):
+            op = s[pos]
+            kanan = parse_suku(s, pos + 1)
+            jika op == "+" maka:
+                nilai = nilai + kanan[0]
+            selain:
+                nilai = nilai - kanan[0]
+            pos = lewati_spasi(s, kanan[1])
+        kembali [nilai, pos]
+
+    ayat nilai_ekspresi(s):
+        hasil = parse_expr(s, 0)
+        kembali hasil[0]
+
+    ayat utama:
+        daftar_ekspresi = ["7 + 8 * 5", "(7 + 8) * 5", "100 / 8", "3 * (4 + 5) - 6 / 2", "-5 + 12", "1 + 2 + 3 + 4 + 5"]
+        untuk setiap e dalam daftar_ekspresi:
+            ucap(e + " = " + teks(nilai_ekspresi(e)))
+        jika nilai_ekspresi("2 + 3 * 4") == 14 dan nilai_ekspresi("(2 + 3) * 4") == 20 maka:
+            ucap("Timbangan lurus: presedensi dan kurung dihormati.")
+        hisab.catat("evaluator mini selesai")

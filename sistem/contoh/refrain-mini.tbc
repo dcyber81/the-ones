@@ -1,6 +1,5 @@
 BISMILLAH
 NIAT refrain Ar-Rahman mini di mesin virtual
-# Refrain QS. Ar-Rahman (55); contoh VM mencetaknya 5 kali.
 PUSH 0
 STORE nikmat
 PUSH 0
@@ -9,7 +8,7 @@ ulang_mulai_2:
 LOAD __ulang1
 PUSH 5
 LT
-JZ ulang_akhir_3
+JZ ulang_akhir_4
 LOAD nikmat
 PUSH 1
 ADD
@@ -18,15 +17,17 @@ PUSH_TEKS Nikmat ke-
 LOAD nikmat
 TEKS
 ADD
-UCAP
+UCAP_N 1
 PUSH_TEKS Fabiayyi ala'i rabbikuma tukadzdziban
-UCAP
+UCAP_N 1
+ulang_lanjut_3:
 LOAD __ulang1
 PUSH 1
 ADD
 STORE __ulang1
 JMP ulang_mulai_2
-ulang_akhir_3:
+ulang_akhir_4:
 PUSH_TEKS refrain mini selesai di VM
 HISAB
+__akhir_program:
 HALT

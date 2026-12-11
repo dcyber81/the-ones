@@ -1,0 +1,148 @@
+BISMILLAH
+NIAT menghitung zakat dengan pustaka zakat dan pecahan eksak
+JMP lewati_ayat_1
+nisab_mal:
+PARAM harga_emas_per_gram
+PUSH 85
+LOAD harga_emas_per_gram
+MUL
+RETF
+PUSH kosong
+RETF
+lewati_ayat_1:
+JMP lewati_ayat_2
+zakat_mal:
+PARAM harga_emas_per_gram
+PARAM harta
+LOAD harta
+LOAD harga_emas_per_gram
+CALLF nisab_mal 1
+LT
+JZ selain_3
+PUSH 0
+RETF
+JMP akhir_jika_4
+selain_3:
+akhir_jika_4:
+LOAD harta
+PUSH 1
+PUSH 40
+BUILTIN pecahan 2
+MUL
+RETF
+PUSH kosong
+RETF
+lewati_ayat_2:
+JMP lewati_ayat_5
+zakat_pertanian:
+PARAM diairi_sendiri
+PARAM hasil_kg
+LOAD hasil_kg
+PUSH 653
+LT
+JZ selain_6
+PUSH 0
+RETF
+JMP akhir_jika_7
+selain_6:
+akhir_jika_7:
+LOAD diairi_sendiri
+JZ selain_8
+LOAD hasil_kg
+PUSH 1
+PUSH 20
+BUILTIN pecahan 2
+MUL
+RETF
+JMP akhir_jika_9
+selain_8:
+akhir_jika_9:
+LOAD hasil_kg
+PUSH 1
+PUSH 10
+BUILTIN pecahan 2
+MUL
+RETF
+PUSH kosong
+RETF
+lewati_ayat_5:
+JMP lewati_ayat_10
+zakat_fitrah_kg:
+PARAM jiwa
+LOAD jiwa
+PUSH 5
+PUSH 2
+BUILTIN pecahan 2
+MUL
+RETF
+PUSH kosong
+RETF
+lewati_ayat_10:
+JMP lewati_ayat_11
+zakat_fitrah:
+PARAM harga_beras_per_kg
+PARAM jiwa
+LOAD jiwa
+CALLF zakat_fitrah_kg 1
+LOAD harga_beras_per_kg
+MUL
+RETF
+PUSH kosong
+RETF
+lewati_ayat_11:
+AMANAH harta
+PUSH 100000000
+STORE harta
+AMANAH harga_emas
+PUSH 1000000
+STORE harga_emas
+PUSH_TEKS Nisab zakat mal: Rp
+LOAD harga_emas
+CALLF nisab_mal 1
+TEKS
+ADD
+UCAP_N 1
+PUSH_TEKS Zakat mal: Rp
+LOAD harta
+LOAD harga_emas
+CALLF zakat_mal 2
+TEKS
+ADD
+UCAP_N 1
+PUSH_TEKS Zakat pertanian 1000 kg tadah hujan: 
+PUSH 1000
+PUSH salah
+CALLF zakat_pertanian 2
+TEKS
+ADD
+PUSH_TEKS  kg
+ADD
+UCAP_N 1
+PUSH_TEKS Zakat pertanian 1000 kg diairi sendiri: 
+PUSH 1000
+PUSH benar
+CALLF zakat_pertanian 2
+TEKS
+ADD
+PUSH_TEKS  kg
+ADD
+UCAP_N 1
+PUSH_TEKS Zakat fitrah 4 jiwa: 
+PUSH 4
+CALLF zakat_fitrah_kg 1
+TEKS
+ADD
+PUSH_TEKS  kg makanan pokok (1 sha' per jiwa)
+ADD
+UCAP_N 1
+PUSH_TEKS Nilai uangnya pada harga contoh: Rp
+PUSH 4
+PUSH 15000
+CALLF zakat_fitrah 2
+TEKS
+ADD
+UCAP_N 1
+PUSH_TEKS zakat dihitung dengan pecahan eksak
+HISAB
+__akhir_program:
+HALT

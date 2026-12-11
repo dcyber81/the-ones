@@ -1,0 +1,393 @@
+BISMILLAH
+NIAT evaluator mini: fragmen interpreter yang bisa dikompilasi ke VM
+JMP lewati_ayat_1
+lewati_spasi:
+PARAM pos
+PARAM s
+selama_mulai_2:
+LOAD pos
+LOAD s
+BUILTIN panjang 1
+LT
+JZ_KEKAL dan_akhir_4
+POP
+LOAD s
+LOAD pos
+INDEKS
+PUSH_TEKS  
+EQ
+dan_akhir_4:
+BOOL
+JZ selama_akhir_3
+LOAD pos
+PUSH 1
+ADD
+STORE pos
+JMP selama_mulai_2
+selama_akhir_3:
+LOAD pos
+RETF
+PUSH kosong
+RETF
+lewati_ayat_1:
+JMP lewati_ayat_5
+parse_angka:
+PARAM pos
+PARAM s
+LOKAL mulai
+LOAD pos
+STORE mulai
+selama_mulai_6:
+LOAD pos
+LOAD s
+BUILTIN panjang 1
+LT
+JZ_KEKAL dan_akhir_8
+POP
+PUSH_TEKS 0123456789
+LOAD s
+LOAD pos
+INDEKS
+BUILTIN mengandung 2
+dan_akhir_8:
+BOOL
+JZ selama_akhir_7
+LOAD pos
+PUSH 1
+ADD
+STORE pos
+JMP selama_mulai_6
+selama_akhir_7:
+LOAD s
+LOAD mulai
+LOAD pos
+BUILTIN potong 3
+BUILTIN angka 1
+LOAD pos
+DAFTAR 2
+RETF
+PUSH kosong
+RETF
+lewati_ayat_5:
+JMP lewati_ayat_9
+parse_faktor:
+PARAM pos
+PARAM s
+LOKAL hasil
+LOAD s
+LOAD pos
+CALLF lewati_spasi 2
+STORE pos
+LOAD s
+LOAD pos
+INDEKS
+PUSH_TEKS (
+EQ
+JZ selain_10
+LOAD s
+LOAD pos
+PUSH 1
+ADD
+CALLF parse_expr 2
+STORE hasil
+LOAD hasil
+PUSH 0
+INDEKS
+LOAD s
+LOAD hasil
+PUSH 1
+INDEKS
+CALLF lewati_spasi 2
+PUSH 1
+ADD
+DAFTAR 2
+RETF
+JMP akhir_jika_11
+selain_10:
+akhir_jika_11:
+LOAD s
+LOAD pos
+INDEKS
+PUSH_TEKS -
+EQ
+JZ selain_12
+LOAD s
+LOAD pos
+PUSH 1
+ADD
+CALLF parse_faktor 2
+STORE hasil
+PUSH 0
+LOAD hasil
+PUSH 0
+INDEKS
+SUB
+LOAD hasil
+PUSH 1
+INDEKS
+DAFTAR 2
+RETF
+JMP akhir_jika_13
+selain_12:
+akhir_jika_13:
+LOAD s
+LOAD pos
+CALLF parse_angka 2
+RETF
+PUSH kosong
+RETF
+lewati_ayat_9:
+JMP lewati_ayat_14
+parse_suku:
+PARAM pos
+PARAM s
+LOKAL kiri
+LOKAL nilai
+LOKAL op
+LOKAL kanan
+LOAD s
+LOAD pos
+CALLF parse_faktor 2
+STORE kiri
+LOAD kiri
+PUSH 0
+INDEKS
+STORE nilai
+LOAD s
+LOAD kiri
+PUSH 1
+INDEKS
+CALLF lewati_spasi 2
+STORE pos
+selama_mulai_15:
+LOAD pos
+LOAD s
+BUILTIN panjang 1
+LT
+JZ_KEKAL dan_akhir_17
+POP
+LOAD s
+LOAD pos
+INDEKS
+PUSH_TEKS *
+EQ
+JNZ_KEKAL atau_akhir_18
+POP
+LOAD s
+LOAD pos
+INDEKS
+PUSH_TEKS /
+EQ
+atau_akhir_18:
+BOOL
+dan_akhir_17:
+BOOL
+JZ selama_akhir_16
+LOAD s
+LOAD pos
+INDEKS
+STORE op
+LOAD s
+LOAD pos
+PUSH 1
+ADD
+CALLF parse_faktor 2
+STORE kanan
+LOAD op
+PUSH_TEKS *
+EQ
+JZ selain_19
+LOAD nilai
+LOAD kanan
+PUSH 0
+INDEKS
+MUL
+STORE nilai
+JMP akhir_jika_20
+selain_19:
+LOAD nilai
+LOAD kanan
+PUSH 0
+INDEKS
+DIV
+STORE nilai
+akhir_jika_20:
+LOAD s
+LOAD kanan
+PUSH 1
+INDEKS
+CALLF lewati_spasi 2
+STORE pos
+JMP selama_mulai_15
+selama_akhir_16:
+LOAD nilai
+LOAD pos
+DAFTAR 2
+RETF
+PUSH kosong
+RETF
+lewati_ayat_14:
+JMP lewati_ayat_21
+parse_expr:
+PARAM pos
+PARAM s
+LOKAL kiri
+LOKAL nilai
+LOKAL op
+LOKAL kanan
+LOAD s
+LOAD pos
+CALLF parse_suku 2
+STORE kiri
+LOAD kiri
+PUSH 0
+INDEKS
+STORE nilai
+LOAD s
+LOAD kiri
+PUSH 1
+INDEKS
+CALLF lewati_spasi 2
+STORE pos
+selama_mulai_22:
+LOAD pos
+LOAD s
+BUILTIN panjang 1
+LT
+JZ_KEKAL dan_akhir_24
+POP
+LOAD s
+LOAD pos
+INDEKS
+PUSH_TEKS +
+EQ
+JNZ_KEKAL atau_akhir_25
+POP
+LOAD s
+LOAD pos
+INDEKS
+PUSH_TEKS -
+EQ
+atau_akhir_25:
+BOOL
+dan_akhir_24:
+BOOL
+JZ selama_akhir_23
+LOAD s
+LOAD pos
+INDEKS
+STORE op
+LOAD s
+LOAD pos
+PUSH 1
+ADD
+CALLF parse_suku 2
+STORE kanan
+LOAD op
+PUSH_TEKS +
+EQ
+JZ selain_26
+LOAD nilai
+LOAD kanan
+PUSH 0
+INDEKS
+ADD
+STORE nilai
+JMP akhir_jika_27
+selain_26:
+LOAD nilai
+LOAD kanan
+PUSH 0
+INDEKS
+SUB
+STORE nilai
+akhir_jika_27:
+LOAD s
+LOAD kanan
+PUSH 1
+INDEKS
+CALLF lewati_spasi 2
+STORE pos
+JMP selama_mulai_22
+selama_akhir_23:
+LOAD nilai
+LOAD pos
+DAFTAR 2
+RETF
+PUSH kosong
+RETF
+lewati_ayat_21:
+JMP lewati_ayat_28
+nilai_ekspresi:
+PARAM s
+LOKAL hasil
+LOAD s
+PUSH 0
+CALLF parse_expr 2
+STORE hasil
+LOAD hasil
+PUSH 0
+INDEKS
+RETF
+PUSH kosong
+RETF
+lewati_ayat_28:
+PUSH_TEKS 7 + 8 * 5
+PUSH_TEKS (7 + 8) * 5
+PUSH_TEKS 100 / 8
+PUSH_TEKS 3 * (4 + 5) - 6 / 2
+PUSH_TEKS -5 + 12
+PUSH_TEKS 1 + 2 + 3 + 4 + 5
+DAFTAR 6
+STORE daftar_ekspresi
+LOAD daftar_ekspresi
+STORE __wadah29
+PUSH 0
+STORE __indeks30
+setiap_mulai_31:
+LOAD __indeks30
+LOAD __wadah29
+PANJANG
+LT
+JZ setiap_akhir_33
+LOAD __wadah29
+LOAD __indeks30
+INDEKS
+STORE e
+LOAD e
+PUSH_TEKS  = 
+ADD
+LOAD e
+CALLF nilai_ekspresi 1
+TEKS
+ADD
+UCAP_N 1
+setiap_lanjut_32:
+LOAD __indeks30
+PUSH 1
+ADD
+STORE __indeks30
+JMP setiap_mulai_31
+setiap_akhir_33:
+PUSH_TEKS 2 + 3 * 4
+CALLF nilai_ekspresi 1
+PUSH 14
+EQ
+JZ_KEKAL dan_akhir_34
+POP
+PUSH_TEKS (2 + 3) * 4
+CALLF nilai_ekspresi 1
+PUSH 20
+EQ
+dan_akhir_34:
+BOOL
+JZ selain_35
+PUSH_TEKS Timbangan lurus: presedensi dan kurung dihormati.
+UCAP_N 1
+JMP akhir_jika_36
+selain_35:
+akhir_jika_36:
+PUSH_TEKS evaluator mini selesai
+HISAB
+__akhir_program:
+HALT

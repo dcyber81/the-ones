@@ -2,6 +2,33 @@
 
 Semua perubahan penting THE ONES dicatat di sini (hisab versi).
 
+## [Belum rilis] — v0.5 runtime (lane A)
+
+### Ditambah
+- **Hisab bertanda HMAC-SHA256**: dengan kunci dari
+  `THEONES_HISAB_KEY` / `THEONES_HISAB_KEY_FILE` / `hisab.key` di
+  samping log, setiap entri hisab ditandatangani atas kepala
+  rantainya dan `hisab.verifikasi()` menolak entri tanpa tanda/
+  bertanda salah — rantai yang ditulis ulang tanpa kunci kini
+  terdeteksi. Tanpa kunci tetap rantai saja (tamper-evident).
+  Model ancaman jujur di SPEC §16.1: pemegang kunci bisa memalsu,
+  ini bukan non-repudiation. Kunci tidak pernah dicetak/ditulis.
+- **`ambil_url(url)`** (jaringan dengan tabayyun): https saja
+  (pengecualian uji eksplisit `http://127.0.0.1`/`http://localhost`),
+  URL haram ditolak, penjaga SSRF menolak IP non-publik termasuk
+  tujuan pengalihan, koneksi ke IP terverifikasi dengan SNI +
+  verifikasi sertifikat (anti DNS-rebinding), batas 5 detik/1 MB,
+  hasil selalu haram sampai tabayyun + taubat.
+- **`kelas` sebagai objek amanah**: `medan x` / `amanah medan x` /
+  `ayat metode(self, ...)`; instansiasi posisional, baca/tulis
+  medan (medan amanah tidak bisa diubah, beku mendalam), metode
+  terikat sebagai nilai, metode menangkap lingkungan definisi
+  kelas, `amanah` atas objek membuat salinan beku. Belum ada
+  pewarisan/nilai bawaan medan (SPEC §16.3).
+- Tes: `tests/test_v05_runtime.py` 40 pemeriksaan (server uji
+  lokal 127.0.0.1, tanpa jaringan luar). Runtime bootstrap saja;
+  self-host belum mendukung ketiganya.
+
 ## [Belum rilis] — v0.4 keamanan
 
 ### Diperbaiki (kritik fatal, poin per poin)

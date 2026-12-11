@@ -18,9 +18,57 @@ Sebagian sudah dijawab, sebagian masih benar:
   → bytecode `.tbc` dan VM-nya juga program THE ONES
   (`sistem/compiler.ones`, `sistem/vm.ones`), dan keduanya kini
   dikemas jadi **satu berkas mandiri** `sistem/vm-standalone/theones-vm`
-  (±98 KB, shebang, tanpa impor repo, stdlib saja) yang bisa
+  (±192 KB, shebang, tanpa impor repo, stdlib saja) yang bisa
   disalin sendirian ke mesin lain dan tetap mengompilasi +
   menjalankan program subset. Itu kemandirian **distribusi**.
+  Subset compiler v0.5 (ayat berparameter + rekursi, `impor`
+  pustaka di-inline, daftar/kamus/indeks, `untuk setiap`,
+  `tawakkal`, builtin murni) mengompilasi **seluruh 17
+  `examples/*.ones`**; keluarannya sama dengan jalan langsung
+  (16 persis; `amanah.ones` sama kecuali redaksi pesan galat
+  tawakkal). Lebih jauh: `selfhost/theones.ones`,
+  `sistem/compiler.ones`, dan `sistem/vm.ones` **sendiri**
+  terkompilasi ke `.tbc` dan jalan di VM — interpreter self-host
+  terkompilasi menafsirkan `sapa.ones` dengan benar, dan compiler
+  terkompilasi menghasilkan bytecode sapa yang identik byte-per-
+  byte. Bukti: `tests/test_v05_bootstrap.py`, `sistem/contoh/`.
+
+  **Angka bootstrap** (potret 2026-12-11; hitung ulang dengan
+  perintah di bawah — angka bergerak selama pengembangan):
+
+  | Bagian | Baris | Bahasa |
+  |---|---:|---|
+  | Runtime bootstrap `theones.py` | 2.557 | Python |
+  | Interpreter self-host `selfhost/theones.ones` | 2.280 | THE ONES |
+  | Compiler `sistem/compiler.ones` | 830 | THE ONES |
+  | VM `sistem/vm.ones` | 717 | THE ONES |
+  | Alat Python (`repl.py` + `alat/*.py`) | 1.472 | Python |
+  | Perekat/pembangun standalone `bangun.py` | 312 | Python |
+  | Tes `tests/*.py` | 4.085 | Python |
+
+  Implementasi bahasa dalam THE ONES sendiri (self-host +
+  compiler + VM) = **3.827 baris (59,9%)** berbanding runtime
+  Python **2.557 baris (40,1%)** dari total keduanya. Tetapi
+  persentase baris bukan kemandirian: tanpa Python 3, **0%**
+  jalur VM/compiler/self-host di atas bisa mulai jalan, karena
+  semuanya dieksekusi `theones.py` (tertanam di `theones-vm`).
+  Yang menyusut adalah *logika bahasa* yang harus ditulis ulang
+  untuk pensiun: tersisa memporting VM `.tbc` (717 baris
+  spesifikasi hidup) ke native, bukan seluruh bahasa.
+
+  ```sh
+  wc -l theones.py selfhost/theones.ones sistem/compiler.ones \
+        sistem/vm.ones repl.py alat/*.py \
+        sistem/vm-standalone/bangun.py tests/*.py
+  ```
+
+  Penghalang subset yang tersisa, persisnya: `kelas`/medan/metode
+  dan closure/ayat-sebagai-nilai (selain pemeriksa `tabayyun`)
+  belum masuk compiler/VM; `impor` bersarang hanya relatif
+  terhadap program utama; registri amanah-beku VM memeriksa
+  kesamaan nilai (wadah lain yang sama persis ikut tertolak);
+  dan kecepatannya lambat (kompilasi self-host ±1 menit,
+  menjalankannya di VM ±30 detik untuk sapa).
 - **Langkah native pertama sudah ada:** `sistem/ke-c/` mengompilasi
   subset `.ones` → C99 → biner native (`cc`), terbukti pada
   `sapa.ones`, `refrain.ones`, dan `waris-mini.ones`: biner ELF
@@ -114,7 +162,7 @@ properti 1.980 kasus):
 | `taubat()` sanitasi naif | `taubat(x, konteks)` sql/shell/html/teks | Sanitasi konteks bukan pengganti parameterized query/escaping di lapisan tujuan; salah konteks = tetap berbahaya |
 | Karantina vault EVM terkunci selamanya | `lepas_karantina` oleh amil deployer, terbukti anvil | Amil tunggal tanpa rotasi/bukti hash; belum diaudit; jangan pakai uang beneran |
 | `hisab` catatan manual | Timestamp + log persisten berantai hash + `hisab.verifikasi()` | Tamper-evident, bukan tamper-proof; belum ada jangkar tanda tangan; mode self-host belum menulis rantai |
-| Bahasa minim (closure/tulis berkas) | Closure + `tulis_berkas` tersandbox | Class/jaringan masih roadmap; closure self-host belum menangkap variabel |
+| Bahasa minim (closure/tulis berkas) | Closure + `tulis_berkas` tersandbox | Kelas + ambil_url masuk v0.5 (bootstrap); closure self-host menangkap variabel (paritas bootstrap); hisab-HMAC/ambil_url/kelas belum di self-host; alias-mutasi self-host masih divergen |
 
 ## 2. Keamanan, verifikasi, & aspek domain
 

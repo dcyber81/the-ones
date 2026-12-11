@@ -1,5 +1,5 @@
 bismillah
-niat: "vault amanah mini di EVM: titipan hanya keluar ke pemiliknya, dana asing dikarantina sampai amil melepasnya ke pemilik, semua tercatat hisab"
+niat: "vault amanah mini di EVM: titipan hanya keluar ke pemiliknya, dana asing dikarantina sampai amil melepasnya ke pemilik dengan hash bukti, amil bisa dirotasi secara tercatat, semua tercatat hisab"
 
 tafsir: Program kontrak THE ONES subset EVM (lihat docs/kripto-evm.md).
 tafsir: Dikompilasi LANGSUNG ke bytecode EVM oleh
@@ -9,11 +9,13 @@ tafsir: di-deploy untuk dana sungguhan (tes hanya anvil lokal),
 tafsir: dan tanpa riba/gharar/judi/yield janji. Belum ada
 tafsir: zakat/waris di versi mini ini.
 tafsir: - amanah ...: peta  = penyimpanan kontrak (mapping alamat -> angka)
-tafsir: - amanah amil: alamat = alamat amil tunggal yang tidak bisa
-tafsir:   diganti (immutable): diisi alamat pen-deploy (deployer)
-tafsir:   oleh init code saat deploy. Jadi yang men-deploy adalah
-tafsir:   amilnya; deploy dari alamat amil yang memang dipercaya.
-tafsir:   Tidak ada rotasi/pemulihan amil di versi mini ini.
+tafsir: - amanah amil: alamat = alamat amil tunggal di slot storage:
+tafsir:   diisi alamat pen-deploy (deployer) oleh init code saat
+tafsir:   deploy, jadi yang men-deploy adalah amil awalnya; deploy
+tafsir:   dari alamat amil yang memang dipercaya. Sesudah itu hanya
+tafsir:   amil yang sedang menjabat yang bisa merotasinya lewat
+tafsir:   ganti_amil (tercatat hisab AmilDiganti); tidak ada jalan
+tafsir:   pemulihan bila kunci amil hilang/dicuri.
 tafsir: - pengirim          = msg.sender, nilai = msg.value
 tafsir: - hisab Nama(...)   = event log (hisab on-chain)
 tafsir: - gagal             = revert
@@ -23,8 +25,13 @@ tafsir: pemilik maupun amil. Sesudah tabayyun di luar rantai,
 tafsir: hanya amil yang bisa melepas SELURUH karantina seorang
 tafsir: pemilik ke saldo bersih PEMILIKNYA (bukan ke amil);
 tafsir: pemilik lalu menariknya sendiri lewat tarik. Amil tidak
-tafsir: punya jalan mengambil dana siapa pun. Pelepasan tanpa
-tafsir: hash bukti di versi mini ini (beda dari AmanahVault.sol).
+tafsir: punya jalan mengambil dana siapa pun. Pelepasan wajib
+tafsir: menyertakan hash_bukti (angka 256-bit, mis. keccak256
+tafsir: dokumen tabayyun di luar rantai): hash nol ditolak, dan
+tafsir: hash tercatat di hisab KarantinaDilepas sebagai data
+tafsir: (kata kedua sesudah jumlah). Hash hanya DICATAT, tidak
+tafsir: diverifikasi di rantai — kebenaran buktinya tetap urusan
+tafsir: tabayyun di luar rantai dan kepercayaan pada amil.
 tafsir: Dana yang masuk tanpa catatan (tanpa selector) ditolak:
 tafsir: tidak ada receive/fallback yang menerima diam-diam.
 surah VaultMini:
@@ -40,14 +47,24 @@ surah VaultMini:
         saldo_karantina[penerima] = saldo_karantina[penerima] + nilai
         hisab SetorAsingKarantina(pengirim, penerima, nilai)
 
-    ayat lepas_karantina(pemilik: alamat):
+    ayat lepas_karantina(pemilik: alamat, hash_bukti: angka):
         jika pengirim != amil maka:
+            gagal
+        jika hash_bukti == 0 maka:
             gagal
         jika saldo_karantina[pemilik] == 0 maka:
             gagal
         saldo_bersih[pemilik] = saldo_bersih[pemilik] + saldo_karantina[pemilik]
-        hisab KarantinaDilepas(pengirim, pemilik, saldo_karantina[pemilik])
+        hisab KarantinaDilepas(pengirim, pemilik, saldo_karantina[pemilik], hash_bukti)
         saldo_karantina[pemilik] = saldo_karantina[pemilik] - saldo_karantina[pemilik]
+
+    ayat ganti_amil(amil_baru: alamat):
+        jika pengirim != amil maka:
+            gagal
+        jika amil_baru == 0 maka:
+            gagal
+        hisab AmilDiganti(amil, amil_baru)
+        amil = amil_baru
 
     ayat tarik(jumlah: angka):
         jika jumlah == 0 maka:

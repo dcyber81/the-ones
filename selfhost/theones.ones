@@ -30,6 +30,19 @@ tafsir: diteruskan lewat nilai kembali, bukan diubah diam-diam. Setiap
 tafsir: nilai program target dibungkus sebagai daftar [jenis, isi, haram]
 tafsir: supaya status halal/haram target dilacak oleh interpreter ini
 tafsir: sendiri, bukan oleh runtime bootstrap.
+tafsir:
+tafsir: Ayat adalah nilai closure: isi nilai ayat adalah
+tafsir: [nama, parameter, badan, nomor_bingkai_definisi]. Bingkai
+tafsir: (lingkungan lokal tempat ayat didefinisikan) dicatat di
+tafsir: keadaan[7] dan disinkronkan setiap variabelnya ditetapkan,
+tafsir: jadi tangkapan bersifat HIDUP seperti runtime bootstrap:
+tafsir: perubahan variabel sesudah definisi terlihat saat ayat
+tafsir: dipanggil, ayat saudara yang didefinisikan belakangan juga
+tafsir: terlihat, dan mutasi indeks variabel tangkapan (mis.
+tafsir: kotak[0] = ...) ditulis kembali ke bingkai asalnya.
+tafsir: Penetapan nama biasa di dalam ayat tetap lokal (membayangi
+tafsir: tangkapan, tidak mengubah bingkai definisi), dan tangkapan
+tafsir: amanah tetap menolak penetapan — sama seperti bootstrap.
 tafsir: ============================================================
 
 surah TheOnes:
@@ -56,6 +69,25 @@ surah TheOnes:
 
     ayat dengan_haram(v, status_haram):
         kembali [v[0], v[1], status_haram]
+
+    ayat adalah_beku(v):
+        tafsir: Nilai amanah daftar/kamus membawa penanda beku sebagai
+        tafsir: elemen ke-4, supaya alias-nya ikut menolak diubah —
+        tafsir: sama seperti DaftarBeku/KamusBeku di bootstrap.
+        kembali panjang(v) > 3 dan v[3]
+
+    ayat bekukan(v):
+        jika v[0] == "daftar" maka:
+            elemen = []
+            ulangi e dalam v[1]:
+                elemen = tambah(elemen, bekukan(e))
+            kembali ["daftar", elemen, v[2], benar]
+        jika v[0] == "kamus" maka:
+            pasangan_baru = []
+            ulangi pasangan dalam v[1]:
+                pasangan_baru = tambah(pasangan_baru, [pasangan[0], bekukan(pasangan[1])])
+            kembali ["kamus", pasangan_baru, v[2], benar]
+        kembali v
 
     ayat pemeriksa_host(x):
         tafsir: Gerbang tabayyun lapisan host: interpreter ini sudah
@@ -100,6 +132,8 @@ surah TheOnes:
                     label = format_nilai(kunci)
                 bagian = tambah(bagian, label + ": " + format_nilai(pasangan[1]))
             kembali polos("{" + gabung(bagian, ", ") + "}")
+        jika v[0] == "ayat" maka:
+            kembali polos("<ayat " + v[1][0] + ">")
         jika v[0] == "fungsi_bawaan" maka:
             kembali polos("('__hisab_catat__',)")
         kembali polos(teks(v[1]))
@@ -1001,8 +1035,18 @@ surah TheOnes:
         kembali galat_parse(token, pos, "Ekspresi tidak dikenal: " + teks(t[1]))
 
     tafsir: ---------- lingkungan variabel ----------
-    tafsir: Lingkungan adalah daftar entri [nama, nilai, amanah].
-    tafsir: Keadaan mesin: [global, hisab, daftar_ayat, argumen, diimpor, direktori, terverifikasi].
+    tafsir: Lingkungan adalah daftar entri [nama, nilai, amanah];
+    tafsir: entri tangkapan closure punya unsur keempat: nomor
+    tafsir: bingkai asal variabel itu. Entri pertama lingkungan
+    tafsir: lokal adalah penanda [" bingkai", nomor, salah] (nama
+    tafsir: ber-spasi tidak bisa ditulis program target).
+    tafsir: Keadaan mesin: [global, hisab, daftar_ayat, argumen,
+    tafsir: diimpor, direktori, terverifikasi, bingkai] dengan
+    tafsir: bingkai = [nomor_berikut, [[nomor, entri], ...]].
+    tafsir: Bingkai hanya dicatat bila ada ayat didefinisikan di
+    tafsir: dalamnya (closure menangkapnya); sesudah itu setiap
+    tafsir: penetapan di bingkai itu disinkronkan ke catatan,
+    tafsir: supaya tangkapan closure bersifat hidup.
     ayat env_cari(env, nama):
         ulangi entri dalam env:
             jika entri[0] == nama maka:
@@ -1016,11 +1060,97 @@ surah TheOnes:
                 hasil = tambah(hasil, entri)
         kembali hasil
 
+    ayat id_bingkai(lokal):
+        ada = env_cari(lokal, " bingkai")
+        jika panjang(ada) == 0 maka:
+            kembali 0 - 1
+        kembali ada[1][1]
+
+    ayat dengan_bingkai(keadaan, bingkai):
+        kembali [keadaan[0], keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6], bingkai]
+
+    ayat bingkai_cari(keadaan, nomor):
+        ulangi bingkai dalam keadaan[7][1]:
+            jika bingkai[0] == nomor maka:
+                kembali bingkai[1]
+        kembali []
+
+    ayat bingkai_simpan(keadaan, nomor, entri):
+        jika nomor < 0 maka:
+            kembali keadaan
+        daftar_baru = []
+        ketemu = salah
+        ulangi bingkai dalam keadaan[7][1]:
+            jika bingkai[0] == nomor maka:
+                daftar_baru = tambah(daftar_baru, [nomor, entri])
+                ketemu = benar
+            selain:
+                daftar_baru = tambah(daftar_baru, bingkai)
+        jika tidak ketemu maka:
+            daftar_baru = tambah(daftar_baru, [nomor, entri])
+        kembali dengan_bingkai(keadaan, [keadaan[7][0], daftar_baru])
+
+    ayat bingkai_sinkron(lokal, keadaan, nama_baru):
+        tafsir: Sinkronkan lingkungan lokal ke catatan bingkainya,
+        tafsir: hanya bila bingkai itu pernah ditangkap closure.
+        tafsir: Mengembalikan [lokal_baru, keadaan_baru]. Entri
+        tafsir: tercatat menang atas salinan lokal yang basi —
+        tafsir: closure bisa memutasi wadah tangkapan lewat
+        tafsir: tulis-balik selagi bingkai ini tidak berjalan —
+        tafsir: kecuali nama_baru yang baru saja ditetapkan di
+        tafsir: sini. Lokal hasil gabungan juga dikembalikan
+        tafsir: supaya utas eksekusi ikut segar.
+        nomor = id_bingkai(lokal)
+        jika nomor < 0 maka:
+            kembali [lokal, keadaan]
+        tercatat = bingkai_cari(keadaan, nomor)
+        jika panjang(tercatat) == 0 maka:
+            kembali [lokal, keadaan]
+        hasil = []
+        ulangi entri dalam lokal:
+            pengganti = entri
+            jika entri[0] != nama_baru dan entri[0] != " bingkai" maka:
+                ada_tercatat = env_cari(tercatat, entri[0])
+                jika panjang(ada_tercatat) > 0 maka:
+                    pengganti = ada_tercatat
+            hasil = tambah(hasil, pengganti)
+        ulangi entri dalam tercatat:
+            jika entri[0] != nama_baru dan panjang(env_cari(hasil, entri[0])) == 0 maka:
+                hasil = tambah(hasil, entri)
+        kembali [hasil, bingkai_simpan(keadaan, nomor, hasil)]
+
+    ayat segarkan_entri(lokal, keadaan, ada):
+        tafsir: Nilai terbaru entri lokal: dari catatan bingkai
+        tafsir: asalnya (tangkapan) atau bingkai sendiri, bila
+        tafsir: bingkai itu tercatat. Salinan lokal bisa basi
+        tafsir: sesudah closure lain memutasi wadah bersama.
+        jika panjang(ada) == 0 atau panjang(keadaan[7][1]) == 0 maka:
+            kembali ada
+        asal = id_bingkai(lokal)
+        jika panjang(ada) > 3 maka:
+            asal = ada[3]
+        jika asal < 0 maka:
+            kembali ada
+        ada_asal = env_cari(bingkai_cari(keadaan, asal), ada[0])
+        jika panjang(ada_asal) == 0 maka:
+            kembali ada
+        jika panjang(ada) > 3 maka:
+            kembali [ada[0], ada_asal[1], ada_asal[2], ada[3]]
+        kembali [ada[0], ada_asal[1], ada_asal[2]]
+
     ayat env_tetapkan(lokal, keadaan, nama, nilai, sebagai_amanah, tingkat_global):
         tafsir: Mengembalikan [lokal_baru, keadaan_baru, galat].
+        tafsir: Penetapan selalu menulis lingkungan saat ini
+        tafsir: (membayangi tangkapan/global), kecuali nama yang
+        tafsir: terlihat adalah amanah — itu ditolak, termasuk
+        tafsir: amanah tangkapan closure. Deklarasi amanah baru
+        tafsir: boleh membayangi tangkapan bukan-amanah.
         global_env = keadaan[0]
-        ada_lokal = env_cari(lokal, nama)
+        ada_lokal = segarkan_entri(lokal, keadaan, env_cari(lokal, nama))
         ada_global = env_cari(global_env, nama)
+        ada_sendiri = ada_lokal
+        jika panjang(ada_lokal) > 3 dan ada_lokal[3] != id_bingkai(lokal) maka:
+            ada_sendiri = []
         jika panjang(ada_lokal) > 0 dan ada_lokal[2] maka:
             kembali [lokal, keadaan, "'" + nama + "' adalah amanah dan tidak boleh diubah"]
         jika tingkat_global dan panjang(ada_global) > 0 dan ada_global[2] maka:
@@ -1030,29 +1160,50 @@ surah TheOnes:
         jika sebagai_amanah maka:
             jika tingkat_global dan panjang(ada_global) > 0 maka:
                 kembali [lokal, keadaan, "'" + nama + "' sudah dideklarasikan"]
-            jika tidak tingkat_global dan panjang(ada_lokal) > 0 maka:
+            jika tidak tingkat_global dan panjang(ada_sendiri) > 0 maka:
                 kembali [lokal, keadaan, "'" + nama + "' sudah dideklarasikan"]
         jika tingkat_global maka:
             global_baru = tambah(env_tanpa(global_env, nama), [nama, nilai, sebagai_amanah])
-            kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6]], ""]
+            kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6], keadaan[7]], ""]
         lokal_baru = tambah(env_tanpa(lokal, nama), [nama, nilai, sebagai_amanah])
-        kembali [lokal_baru, keadaan, ""]
+        sinkron = bingkai_sinkron(lokal_baru, keadaan, nama)
+        kembali [sinkron[0], sinkron[1], ""]
 
     ayat env_ganti_nilai(lokal, keadaan, nama, nilai_baru):
         tafsir: Ganti nilai variabel di tempat ia ditemukan (lokal dulu,
         tafsir: lalu global), mempertahankan status amanahnya.
+        tafsir: Untuk variabel tangkapan, nilai baru juga ditulis
+        tafsir: kembali ke bingkai asalnya: mutasi indeks wadah
+        tafsir: tangkapan terlihat pada pemanggilan berikutnya,
+        tafsir: seperti wadah bersama di runtime bootstrap.
         ada_lokal = env_cari(lokal, nama)
         jika panjang(ada_lokal) > 0 maka:
-            lokal_baru = tambah(env_tanpa(lokal, nama), [nama, nilai_baru, ada_lokal[2]])
+            entri_baru = [nama, nilai_baru, ada_lokal[2]]
+            asal = 0 - 1
+            jika panjang(ada_lokal) > 3 maka:
+                asal = ada_lokal[3]
+                entri_baru = [nama, nilai_baru, ada_lokal[2], asal]
+            lokal_baru = tambah(env_tanpa(lokal, nama), entri_baru)
+            sinkron = bingkai_sinkron(lokal_baru, keadaan, nama)
+            lokal_baru = sinkron[0]
+            keadaan = sinkron[1]
+            jika asal >= 0 dan asal != id_bingkai(lokal) maka:
+                entri_asal = bingkai_cari(keadaan, asal)
+                ada_asal = env_cari(entri_asal, nama)
+                jika panjang(ada_asal) > 0 maka:
+                    pengganti = [nama, nilai_baru, ada_asal[2]]
+                    jika panjang(ada_asal) > 3 maka:
+                        pengganti = [nama, nilai_baru, ada_asal[2], ada_asal[3]]
+                    keadaan = bingkai_simpan(keadaan, asal, tambah(env_tanpa(entri_asal, nama), pengganti))
             kembali [lokal_baru, keadaan]
         ada_global = env_cari(keadaan[0], nama)
         global_baru = tambah(env_tanpa(keadaan[0], nama), [nama, nilai_baru, ada_global[2]])
-        kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6]]]
+        kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6], keadaan[7]]]
 
     ayat cari_variabel(lokal, keadaan, nama):
         ada = env_cari(lokal, nama)
         jika panjang(ada) > 0 maka:
-            kembali ada
+            kembali segarkan_entri(lokal, keadaan, ada)
         kembali env_cari(keadaan[0], nama)
 
     tafsir: ---------- eksekusi pernyataan ----------
@@ -1077,7 +1228,35 @@ surah TheOnes:
     ayat exec_pernyataan(node, lokal, keadaan, tingkat_global):
         jenis = node[0]
         jika jenis == "ayat" maka:
-            kembali hasil_normal(lokal, keadaan)
+            tafsir: Ayat sebagai nilai (closure): ikat namanya di
+            tafsir: lingkungan saat ini beserta nomor bingkai
+            tafsir: definisinya, supaya bisa dikembalikan,
+            tafsir: diteruskan (mis. pemeriksa tabayyun), dan
+            tafsir: membaca variabel dari tempat ia didefinisikan.
+            tafsir: Di tingkat global tangkapannya lingkungan
+            tafsir: global itu sendiri (nomor -1: dibaca hidup
+            tafsir: dari keadaan[0] saat dipanggil).
+            jika tingkat_global maka:
+                nilai_ayat = ["ayat", [node[1], node[2], node[3], 0 - 1], salah]
+                global_baru = tambah(env_tanpa(keadaan[0], node[1]), [node[1], nilai_ayat, salah])
+                keadaan_baru = [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6], keadaan[7]]
+                kembali hasil_normal(lokal, keadaan_baru)
+            nomor = id_bingkai(lokal)
+            jika nomor < 0 maka:
+                nomor = keadaan[7][0]
+                keadaan = dengan_bingkai(keadaan, [nomor + 1, keadaan[7][1]])
+                lokal_baru_awal = [[" bingkai", ["angka", nomor, salah], salah]]
+                ulangi entri_lama dalam lokal:
+                    lokal_baru_awal = tambah(lokal_baru_awal, entri_lama)
+                lokal = lokal_baru_awal
+            sinkron = bingkai_sinkron(lokal, keadaan, "")
+            lokal = sinkron[0]
+            keadaan = sinkron[1]
+            keadaan = bingkai_simpan(keadaan, nomor, lokal)
+            nilai_ayat = ["ayat", [node[1], node[2], node[3], nomor], salah]
+            lokal_baru = tambah(env_tanpa(lokal, node[1]), [node[1], nilai_ayat, salah])
+            sinkron = bingkai_sinkron(lokal_baru, keadaan, node[1])
+            kembali hasil_normal(sinkron[0], sinkron[1])
         jika jenis == "impor" maka:
             kembali exec_impor(node[1], lokal, keadaan)
         jika jenis == "tugas" maka:
@@ -1096,7 +1275,7 @@ surah TheOnes:
                 kembali hasil_galat(lokal, keadaan, hasil[2])
             jika node[3] dan hasil[0][2] maka:
                 kembali hasil_galat(lokal, keadaan, "Data haram tidak boleh masuk amanah halal '" + node[1] + "'. Bersihkan dulu dengan taubat()")
-            tetapkan = env_tetapkan(lokal, keadaan, node[1], hasil[0], benar, tingkat_global)
+            tetapkan = env_tetapkan(lokal, keadaan, node[1], bekukan(hasil[0]), benar, tingkat_global)
             jika tetapkan[2] != "" maka:
                 kembali hasil_galat(tetapkan[0], tetapkan[1], tetapkan[2])
             kembali hasil_normal(tetapkan[0], tetapkan[1])
@@ -1226,6 +1405,8 @@ surah TheOnes:
         jika ada[2] maka:
             kembali hasil_galat(lokal, keadaan, "'" + nama + "' adalah amanah dan isinya tidak boleh diubah")
         wadah = ada[1]
+        jika adalah_beku(wadah) maka:
+            kembali hasil_galat(lokal, keadaan, "'" + nama + "' adalah amanah dan isinya tidak boleh diubah")
         hasil_kunci = eval_expr(node[2], lokal, keadaan)
         keadaan = hasil_kunci[1]
         jika hasil_kunci[2] != "" maka:
@@ -1309,8 +1490,9 @@ surah TheOnes:
         jika jenis == "nama" maka:
             ada = cari_variabel(lokal, keadaan, node[1])
             jika panjang(ada) == 0 maka:
-                jika panjang(cari_ayat(keadaan, node[1])) > 0 maka:
-                    kembali [["ayat", node[1], salah], keadaan, ""]
+                entri_ayat = cari_ayat(keadaan, node[1])
+                jika panjang(entri_ayat) > 0 maka:
+                    kembali [["ayat", [node[1], entri_ayat[1], entri_ayat[2], 0 - 1], salah], keadaan, ""]
                 kembali eval_galat(keadaan, "Variabel '" + node[1] + "' belum dideklarasikan")
             kembali [ada[1], keadaan, ""]
         jika jenis == "tidak" maka:
@@ -1544,17 +1726,42 @@ surah TheOnes:
                 bawah = tengah + 1
         kembali []
 
-    ayat panggil_ayat_target(nama, argumen, keadaan):
-        entri = cari_ayat(keadaan, nama)
-        parameter = entri[1]
+    ayat panggil_closure(nilai_ayat, argumen, keadaan):
+        tafsir: Panggil nilai ayat (closure). Lingkungan panggilan:
+        tafsir: parameter lebih dulu (membayangi tangkapan), lalu
+        tafsir: entri bingkai definisi TERBARU dari catatan
+        tafsir: keadaan[7] — tangkapan hidup, bukan salinan saat
+        tafsir: definisi. Entri yang asalnya bingkai lain
+        tafsir: disegarkan dari bingkai asalnya, supaya mutasi
+        tafsir: indeks lewat closure bersarang tetap terlihat.
+        nama = nilai_ayat[1][0]
+        parameter = nilai_ayat[1][1]
+        badan = nilai_ayat[1][2]
+        nomor_tangkap = nilai_ayat[1][3]
         jika panjang(argumen) != panjang(parameter) maka:
             kembali eval_galat(keadaan, "Ayat '" + nama + "' membutuhkan " + teks(panjang(parameter)) + " argumen, diberikan " + teks(panjang(argumen)))
-        lokal = []
+        nomor_baru = keadaan[7][0]
+        keadaan = dengan_bingkai(keadaan, [nomor_baru + 1, keadaan[7][1]])
+        lokal = [[" bingkai", ["angka", nomor_baru, salah], salah]]
         i = 0
         ulangi selama i < panjang(parameter):
             lokal = tambah(lokal, [parameter[i], argumen[i], salah])
             i = i + 1
-        jalan = exec_blok(entri[2], lokal, keadaan, salah)
+        jika nomor_tangkap >= 0 maka:
+            ulangi entri dalam bingkai_cari(keadaan, nomor_tangkap):
+                jika entri[0] != " bingkai" maka:
+                    asal = nomor_tangkap
+                    jika panjang(entri) > 3 maka:
+                        asal = entri[3]
+                    nilai_entri = entri[1]
+                    amanah_entri = entri[2]
+                    jika asal >= 0 dan asal != nomor_tangkap maka:
+                        ada_asal = env_cari(bingkai_cari(keadaan, asal), entri[0])
+                        jika panjang(ada_asal) > 0 maka:
+                            nilai_entri = ada_asal[1]
+                            amanah_entri = ada_asal[2]
+                    lokal = tambah(lokal, [entri[0], nilai_entri, amanah_entri, asal])
+        jalan = exec_blok(badan, lokal, keadaan, salah)
         keadaan = jalan[1]
         jika jalan[2] == "kembali" maka:
             kembali [jalan[3], keadaan, ""]
@@ -1563,6 +1770,11 @@ surah TheOnes:
         jika jalan[2] == "normal" maka:
             kembali [nilai_kosong(), keadaan, ""]
         kembali eval_galat(keadaan, "'" + jalan[2] + "' di luar ulangi")
+
+    ayat panggil_ayat_target(nama, argumen, keadaan):
+        tafsir: Ayat tingkat surah: tangkapannya lingkungan global.
+        entri = cari_ayat(keadaan, nama)
+        kembali panggil_closure(["ayat", [nama, entri[1], entri[2], 0 - 1], salah], argumen, keadaan)
 
     ayat adalah_builtin(nama):
         kembali mengandung(BUILTIN_TEKS, " " + nama + " ")
@@ -1585,11 +1797,19 @@ surah TheOnes:
                 kembali builtin_hisab_catat(argumen, keadaan)
             kembali eval_galat(keadaan, "Hanya ayat/fungsi bawaan yang bisa dipanggil")
         jika fungsi_node[0] != "nama" maka:
+            tafsir: Hasil panggilan / unsur daftar yang berisi ayat
+            tafsir: juga bisa dipanggil: buat(10)(4), daftar[0](5).
+            hasil_fungsi = eval_expr(fungsi_node, lokal, keadaan)
+            keadaan = hasil_fungsi[1]
+            jika hasil_fungsi[2] != "" maka:
+                kembali hasil_fungsi
+            jika hasil_fungsi[0][0] == "ayat" maka:
+                kembali panggil_closure(hasil_fungsi[0], argumen, keadaan)
             kembali eval_galat(keadaan, "Hanya ayat/fungsi bawaan yang bisa dipanggil")
         nama = fungsi_node[1]
         ada_var = cari_variabel(lokal, keadaan, nama)
         jika panjang(ada_var) > 0 dan ada_var[1][0] == "ayat" maka:
-            kembali panggil_ayat_target(ada_var[1][1], argumen, keadaan)
+            kembali panggil_closure(ada_var[1], argumen, keadaan)
         jika adalah_builtin(nama) maka:
             kembali jalankan_builtin(nama, argumen, keadaan)
         jika panjang(cari_ayat(keadaan, nama)) > 0 maka:
@@ -1608,7 +1828,7 @@ surah TheOnes:
         jika argumen[0][2] maka:
             kembali eval_galat(keadaan, "Data haram tidak boleh masuk catatan hisab. Bersihkan dulu dengan taubat()")
         hisab_baru = tambah(keadaan[1], format_nilai(argumen[0]))
-        kembali [nilai_kosong(), [keadaan[0], hisab_baru, keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6]], ""]
+        kembali [nilai_kosong(), [keadaan[0], hisab_baru, keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6], keadaan[7]], ""]
 
     ayat jalankan_builtin(nama, argumen, keadaan):
         jika nama == "ucap" maka:
@@ -1626,12 +1846,12 @@ surah TheOnes:
                 kembali eval_galat(keadaan, "tabayyun() membutuhkan 1 argumen, atau 2 dengan ayat pemeriksa")
             jika argumen[1][0] != "ayat" maka:
                 kembali eval_galat(keadaan, "Argumen kedua tabayyun harus ayat pemeriksa")
-            hasil_periksa = panggil_ayat_target(argumen[1][1], [argumen[0]], keadaan)
+            hasil_periksa = panggil_closure(argumen[1], [argumen[0]], keadaan)
             keadaan = hasil_periksa[1]
             jika hasil_periksa[2] != "" atau tidak kebenaran(hasil_periksa[0]) maka:
                 kembali [nilai_benar(salah), keadaan, ""]
             terverifikasi_baru = tambah(keadaan[6], sidik_nilai(argumen[0]))
-            keadaan = [keadaan[0], keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], terverifikasi_baru]
+            keadaan = [keadaan[0], keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], terverifikasi_baru, keadaan[7]]
             kembali [nilai_benar(benar), keadaan, ""]
         jika nama == "taubat" maka:
             jika panjang(argumen) < 1 atau panjang(argumen) > 2 maka:
@@ -1741,6 +1961,8 @@ surah TheOnes:
                 kembali eval_galat(keadaan, galat)
             jika argumen[0][0] != "daftar" maka:
                 kembali eval_galat(keadaan, "tambah() membutuhkan daftar")
+            jika adalah_beku(argumen[0]) maka:
+                kembali eval_galat(keadaan, "daftar amanah beku, tidak bisa ditambah")
             kembali [["daftar", polos(tambah(argumen[0][1], argumen[1])), argumen[0][2] atau argumen[1][2]], keadaan, ""]
         jika nama == "potong" maka:
             jika panjang(argumen) != 2 dan panjang(argumen) != 3 maka:
@@ -1965,16 +2187,19 @@ surah TheOnes:
         daftar_ayat = urutkan_ayat(daftar_ayat)
         diimpor_baru = tambah(keadaan[4], jalur)
         direktori_modul = direktori + direktori_dari(jalur)
-        keadaan = [keadaan[0], keadaan[1], daftar_ayat, keadaan[3], diimpor_baru, direktori_modul, keadaan[6]]
+        keadaan = [keadaan[0], keadaan[1], daftar_ayat, keadaan[3], diimpor_baru, direktori_modul, keadaan[6], keadaan[7]]
         ulangi surah_node dalam hasil_parse[0][2]:
             ulangi pernyataan dalam surah_node[2]:
-                jika pernyataan[0] != "ayat" maka:
+                tafsir: Ayat modul diikat sebagai nilai global
+                tafsir: (closure tangkapan global); utama modul
+                tafsir: tidak dijalankan.
+                jika tidak (pernyataan[0] == "ayat" dan pernyataan[1] == "utama") maka:
                     jalan = exec_pernyataan(pernyataan, lokal, keadaan, benar)
                     lokal = jalan[0]
                     keadaan = jalan[1]
                     jika jalan[2] != "normal" maka:
                         kembali jalan
-        keadaan = [keadaan[0], keadaan[1], keadaan[2], keadaan[3], keadaan[4], direktori, keadaan[6]]
+        keadaan = [keadaan[0], keadaan[1], keadaan[2], keadaan[3], keadaan[4], direktori, keadaan[6], keadaan[7]]
         kembali hasil_normal(lokal, keadaan)
 
     tafsir: ---------- menjalankan program target ----------
@@ -1986,18 +2211,19 @@ surah TheOnes:
             ulangi pernyataan dalam surah_node[2]:
                 jika pernyataan[0] == "ayat" maka:
                     daftar_ayat = tambah(daftar_ayat, [pernyataan[1], pernyataan[2], pernyataan[3]])
-        keadaan = [[], [], urutkan_ayat(daftar_ayat), argumen_target, [], direktori_target, []]
-        lokal = []
+        keadaan = [[], [], urutkan_ayat(daftar_ayat), argumen_target, [], direktori_target, [], [0, []]]
+        lokal = [[" bingkai", ["angka", 0 - 1, salah], salah]]
         ulangi surah_node dalam surah_list:
             ulangi pernyataan dalam surah_node[2]:
-                jika pernyataan[0] != "ayat" maka:
-                    jalan = exec_pernyataan(pernyataan, lokal, keadaan, benar)
-                    lokal = jalan[0]
-                    keadaan = jalan[1]
-                    jika jalan[2] == "galat" maka:
-                        kembali jalan[3][1]
-                    jika jalan[2] != "normal" maka:
-                        kembali "'" + jalan[2] + "' di luar tempatnya"
+                tafsir: Pernyataan ayat tingkat surah juga dijalankan:
+                tafsir: ia mengikat nilai closure tangkapan global.
+                jalan = exec_pernyataan(pernyataan, lokal, keadaan, benar)
+                lokal = jalan[0]
+                keadaan = jalan[1]
+                jika jalan[2] == "galat" maka:
+                    kembali jalan[3][1]
+                jika jalan[2] != "normal" maka:
+                    kembali "'" + jalan[2] + "' di luar tempatnya"
         jika panjang(cari_ayat(keadaan, "utama")) > 0 maka:
             hasil = panggil_ayat_target("utama", [], keadaan)
             keadaan = hasil[1]

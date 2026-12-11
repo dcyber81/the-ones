@@ -1,7 +1,5 @@
 BISMILLAH
 NIAT membagi waris mini di mesin virtual
-# Skenario ada anak laki-laki: istri 1/8 (QS. An-Nisa 4:12),
-# ibu 1/6 (QS. An-Nisa 4:11), anak laki-laki sisa. Bukan fatwa.
 AMANAH harta
 PUSH 120000000
 STORE harta
@@ -27,22 +25,22 @@ PUSH_TEKS Harta waris: Rp
 LOAD harta
 TEKS
 ADD
-UCAP
+UCAP_N 1
 PUSH_TEKS Istri (1/8): Rp
 LOAD istri
 TEKS
 ADD
-UCAP
+UCAP_N 1
 PUSH_TEKS Ibu (1/6): Rp
 LOAD ibu
 TEKS
 ADD
-UCAP
+UCAP_N 1
 PUSH_TEKS Anak laki-laki (sisa): Rp
 LOAD anak
 TEKS
 ADD
-UCAP
+UCAP_N 1
 LOAD istri
 LOAD ibu
 ADD
@@ -52,12 +50,13 @@ LOAD harta
 EQ
 JZ selain_1
 PUSH_TEKS Timbangan lurus: total bagian sama dengan harta.
-UCAP
+UCAP_N 1
 JMP akhir_jika_2
 selain_1:
 PUSH_TEKS Timbangan miring!
-UCAP
+UCAP_N 1
 akhir_jika_2:
 PUSH_TEKS waris mini selesai di VM
 HISAB
+__akhir_program:
 HALT

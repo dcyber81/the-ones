@@ -8,8 +8,9 @@ berkas executable** yang bisa disalin sendirian ke mana pun.
 ## Pakai
 
 ```sh
-./theones-vm program.ones                          # kompilasi + jalankan di VM
-./theones-vm program.tbc                           # jalankan bytecode
+./theones-vm program.ones [argumen...]             # kompilasi + jalankan di VM
+./theones-vm program.tbc [argumen...]              # jalankan bytecode;
+                                                   # argumen -> argumen() program
 ./theones-vm --kompilasi program.ones -o program.tbc   # kompilasi saja
 ./theones-vm --kompilasi program.ones              # bytecode ke stdout
 ./theones-vm --versi
@@ -26,9 +27,18 @@ dari direktori kerja mana pun.
 Yang dijalankan tetap program THE ONES yang sama persis: `.ones`
 dikompilasi oleh `sistem/compiler.ones` (subset bahasa → bytecode `.tbc`)
 lalu bytecode-nya dijalankan oleh `sistem/vm.ones` (stack machine dengan
-taint halal/haram, amanah, batas langkah, HISAB). Subset compiler-nya
-tidak bertambah di sini — program di luar subset tetap gagal kompilasi
-dengan pesan galat, bukan diam-diam jalan lewat jalur lain.
+taint halal/haram, amanah, batas langkah, HISAB). Subset v0.5 mencakup
+ayat berparameter + rekursi, `impor` pustaka yang di-inline, daftar/
+kamus/indeks, `untuk setiap`, `tawakkal`, dan builtin murni — seluruh
+17 `examples/*.ones` terkompilasi dan sama dengan jalan langsung
+(`amanah.ones` kecuali redaksi pesan galat tawakkal). Program di luar
+subset (kelas/medan, closure) tetap gagal kompilasi dengan pesan galat
+yang menyebut penghalangnya, bukan diam-diam jalan lewat jalur lain.
+Bahkan `selfhost/theones.ones`, `sistem/compiler.ones`, dan
+`sistem/vm.ones` sendiri terkompilasi dan jalan di VM ini (compiler
+terkompilasi menghasilkan bytecode sapa yang identik) — lihat
+`sistem/contoh/README.md` dan angka bootstrap di
+`docs/keterbatasan.md`.
 
 ## Isi berkas & cara membangun ulang
 
@@ -58,7 +68,7 @@ identik byte-per-byte. `bangun.py` menolak membangun bila ekor
 
 **Sudah standalone sekarang:**
 
-- Satu berkas, ±98 KB, executable (`#!/usr/bin/env python3`).
+- Satu berkas, ±192 KB, executable (`#!/usr/bin/env python3`).
 - Tanpa repo: tidak mengimpor apa pun dari repo, tidak membaca berkas
   repo; jalan dari direktori mana pun setelah disalin sendirian
   (dibuktikan `tests/test_vm_standalone.py`).
@@ -75,8 +85,8 @@ identik byte-per-byte. `bangun.py` menolak membangun bila ekor
 - **Belum kode mesin native.** Tidak ada biner ELF/Mach-O/PE; bytecode
   `.tbc` adalah teks yang ditafsirkan VM THE ONES di atas interpreter
   Python — dua lapis penafsiran.
-- Subset compiler belum bahasa penuh: hanya konstruksi yang didukung
-  `compiler.ones` yang bisa lewat jalur ini.
+- Subset compiler belum bahasa penuh: kelas/medan/metode dan closure
+  belum bisa lewat jalur ini (galat compiler menyebutnya).
 
 **Jalan keluar dari sisa bootstrap itu** (belum dikerjakan di sini):
 menulis VM `.tbc` dalam C/Rust lalu mengompilasinya jadi biner native

@@ -4,13 +4,32 @@ niat: "mesin virtual THE ONES: bytecode dengan amanah, taint halal/haram, dan hi
 tafsir: VM bytecode (stack machine) ditulis murni dalam THE ONES.
 tafsir: Program .tbc wajib dibuka BISMILLAH dan NIAT (manifest proses);
 tafsir: tanpa niat, mesin menolak berjalan. Nilai di tumpukan membawa
-tafsir: status haram; UCAP dan HISAB menolak nilai haram sampai TAUBAT.
-tafsir: STORE menghormati AMANAH: titipan tidak bisa ditimpa.
+tafsir: status haram + terverifikasi; UCAP dan HISAB menolak nilai
+tafsir: haram, TAUBAT menolak haram yang belum tabayyun (sama seperti
+tafsir: runtime langsung). STORE menghormati AMANAH: titipan tidak
+tafsir: bisa ditimpa; tulis indeks memutasi wadah di tempat (alias
+tafsir: terlihat, seperti runtime langsung) kecuali wadah yang
+tafsir: pernah masuk amanah — dicatat beku mendalam di registri
+tafsir: mesin dan ditolak diubah, termasuk lewat alias.
 tafsir: Batas langkah = laa tufsidu (QS. Al-A'raf 7:56: jangan
 tafsir: membuat kerusakan di bumi setelah diperbaiki — di sini
 tafsir: dianalogikan ke sumber daya mesin): program berputar
-tafsir: selamanya dihentikan. Tabayyun header merujuk QS.
-tafsir: Al-Hujurat 49:6 (periksa kabar sebelum bertindak).
+tafsir: selamanya dihentikan dan tidak bisa ditangkap tawakkal.
+tafsir: Tabayyun header merujuk QS. Al-Hujurat 49:6 (periksa kabar
+tafsir: sebelum bertindak).
+tafsir:
+tafsir: Opcode v0.5 di samping yang lama (PUSH/PUSH_TEKS/LOAD/STORE/
+tafsir: AMANAH/ADD..GE/DAN/ATAU/TIDAK/JMP/JZ/CALL/RET/UCAP/HISAB/
+tafsir: HARAM/TAUBAT/TABAYYUN/TEKS/DUP/POP/HALT): CALLF+PARAM+LOKAL+
+tafsir: RETF (ayat berparameter, rekursi, variabel lokal per
+tafsir: bingkai), DAFTAR/KAMUS/INDEKS/SIMPAN_INDEKS/PANJANG,
+tafsir: JZ_KEKAL/JNZ_KEKAL/BOOL (dan/atau hubung-singkat),
+tafsir: TAWAKKAL/LEPAS_TAWAKKAL (tangkap galat VM), TABAYYUN_VAR,
+tafsir: UCAP_N, dan BUILTIN nama n untuk builtin murni host.
+tafsir: Argumen sesudah nama .tbc diteruskan ke program sebagai
+tafsir: argumen() (haram); baca_berkas/tulis_berkas/masukan lewat
+tafsir: BUILTIN tetap di sandbox host VM. Belum ada: objek
+tafsir: kelas/medan dan closure — compiler menolaknya di muka.
 surah MesinVirtual:
     ayat pemeriksa_vm(x):
         tafsir: VM sudah memeriksa taint bytecode-nya sendiri
@@ -22,39 +41,87 @@ surah MesinVirtual:
         tabayyun(x, pemeriksa_vm)
         ucap(taubat(x))
 
+    ayat nilai_kosong():
+        tafsir: kosong (ketiadaan nilai) tidak punya literal di
+        tafsir: bahasa; di VM diwakili teks penanda ini dan
+        tafsir: diformat kembali jadi "kosong" saat diucap/teks.
+        kembali "«kosong»"
+
+    ayat adalah_teks(v):
+        tafsir: Perbandingan host ketat tipe (teks == angka galat),
+        tafsir: jadi cek jenis lewat tawakkal.
+        hasil = salah
+        tawakkal:
+            hasil = teks(v) == v
+        jika_gagal galat_jenis_teks:
+            hasil = salah
+        kembali hasil
+
+    ayat teks_vm(v):
+        jika adalah_teks(v) dan v == nilai_kosong() maka:
+            kembali "kosong"
+        kembali teks(v)
+
     ayat pemeriksa_jalur(x):
         kembali panjang(x) > 0 dan tidak mengandung(x, "..")
 
-    ayat dorong(mesin, nilai, haram):
-        mesin["tumpukan"] = tambah(mesin["tumpukan"], [nilai, haram])
+    ayat dorong(mesin, nilai, haram, terverifikasi):
+        mesin["tumpukan"] = tambah(mesin["tumpukan"], [nilai, haram, terverifikasi])
 
     ayat ambil(mesin):
         t = mesin["tumpukan"]
         jika panjang(t) == 0 maka:
             mesin["galat"] = "tumpukan kosong"
-            kembali [0, salah]
+            kembali [nilai_kosong(), salah, salah]
         atas = t[panjang(t) - 1]
         mesin["tumpukan"] = potong(t, 0, panjang(t) - 1)
         kembali atas
 
-    ayat baca_teks_literal(s):
-        # s termasuk tanda kutip pembuka/penutup; lepas escape sederhana
-        isi = potong(s, 1, panjang(s) - 1)
+    ayat kebenaran_vm(v):
+        jika adalah_teks(v) maka:
+            kembali panjang(v) > 0 dan v != nilai_kosong()
+        hasil = benar
+        tawakkal:
+            jika v == salah atau v == 0 maka:
+                hasil = salah
+        jika_gagal galat_banding_vm:
+            tawakkal:
+                hasil = panjang(v) > 0
+            jika_gagal galat_panjang:
+                hasil = benar
+        kembali hasil
+
+    ayat kosong_vm(v):
+        jika adalah_teks(v) dan v == nilai_kosong() maka:
+            kembali benar
+        hasil = salah
+        tawakkal:
+            hasil = panjang(v) == 0
+        jika_gagal galat_panjang:
+            hasil = salah
+        kembali hasil
+
+    ayat lepas_escape(s):
         hasil = ""
         i = 0
-        ulangi selama i < panjang(isi):
-            c = isi[i]
-            jika c == "\\" dan i + 1 < panjang(isi) maka:
-                n = isi[i + 1]
+        ulangi selama i < panjang(s):
+            jika s[i] == "\\" dan i + 1 < panjang(s) maka:
+                n = s[i + 1]
                 jika n == "n" maka:
                     hasil = hasil + "\n"
+                selain jika n == "t" maka:
+                    hasil = hasil + "\t"
                 selain:
                     hasil = hasil + n
                 i = i + 2
             selain:
-                hasil = hasil + c
+                hasil = hasil + s[i]
                 i = i + 1
         kembali hasil
+
+    ayat baca_teks_literal(s):
+        tafsir: s termasuk tanda kutip pembuka/penutup.
+        kembali lepas_escape(potong(s, 1, panjang(s) - 1))
 
     ayat nilai_push(arg):
         jika potong(arg, 0, 1) == "\"" maka:
@@ -63,6 +130,8 @@ surah MesinVirtual:
             kembali benar
         jika arg == "salah" maka:
             kembali salah
+        jika arg == "kosong" maka:
+            kembali nilai_kosong()
         kembali angka(arg)
 
     ayat dua_operand(mesin):
@@ -70,42 +139,172 @@ surah MesinVirtual:
         a = ambil(mesin)
         kembali [a, b, a[1] atau b[1]]
 
-    ayat jalankan(baris_semua):
-        # --- tabayyun header: BISMILLAH lalu NIAT wajib ---
+    ayat cari_vars(mesin, nama):
+        tafsir: [ketemu, kamus_variabel] — bingkai teratas dulu
+        tafsir: (lokal), lalu global. Tanpa closure: bingkai
+        tafsir: pemanggil tidak terlihat dari ayat yang dipanggil.
+        bingkai = mesin["bingkai"]
+        jika panjang(bingkai) > 0 maka:
+            atas = bingkai[panjang(bingkai) - 1]
+            jika ada_kunci(atas, nama) maka:
+                kembali [benar, atas]
+        jika ada_kunci(mesin["variabel"], nama) maka:
+            kembali [benar, mesin["variabel"]]
+        kembali [salah, {}]
+
+    ayat vars_tujuan(mesin, nama):
+        hasil = cari_vars(mesin, nama)
+        jika hasil[0] maka:
+            kembali hasil[1]
+        bingkai = mesin["bingkai"]
+        jika panjang(bingkai) > 0 maka:
+            kembali bingkai[panjang(bingkai) - 1]
+        kembali mesin["variabel"]
+
+    ayat sudah_terverifikasi(mesin, v):
+        tafsir: Terverifikasi lewat flag entri tumpukan/variabel,
+        tafsir: atau nilai yang sama pernah lolos pemeriksa
+        tafsir: tabayyun(ekspresi, pemeriksa) — untuk nilai tak
+        tafsir: berubah (teks/angka) isi adalah identitasnya.
+        kembali v[2] atau mengandung(mesin["nilai_terverifikasi"], v[0])
+
+    ayat catat_beku(mesin, v, kedalaman):
+        tafsir: Catat wadah (dan isi bersarangnya) sebagai beku
+        tafsir: amanah. Pemeriksaan lewat kesamaan nilai: wadah
+        tafsir: lain yang kebetulan sama persis ikut tertolak —
+        tafsir: batas jujur registri tanpa identitas objek.
+        adalah_wadah = salah
+        tawakkal:
+            panjang(v)
+            adalah_wadah = tidak adalah_teks(v)
+        jika_gagal galat_wadah:
+            adalah_wadah = salah
+        jika adalah_wadah dan kedalaman < 32 maka:
+            mesin["amanah_beku"] = tambah(mesin["amanah_beku"], v)
+            untuk setiap e dalam v:
+                tawakkal:
+                    catat_beku(mesin, v[e], kedalaman + 1)
+                jika_gagal galat_beku_elemen:
+                    catat_beku(mesin, e, kedalaman + 1)
+
+    ayat panggil_builtin(mesin, nama, a):
+        tafsir: a = daftar nilai argumen (sudah dilepas taint-nya
+        tafsir: oleh pemanggil; taint hasil dihitung pemanggil).
+        hasil = [salah, nilai_kosong()]
+        tawakkal:
+            jika nama == "panjang" maka:
+                hasil = [benar, panjang(a[0])]
+            selain jika nama == "angka" maka:
+                hasil = [benar, angka(a[0])]
+            selain jika nama == "tambah" maka:
+                hasil = [benar, tambah(a[0], a[1])]
+            selain jika nama == "potong" dan panjang(a) == 2 maka:
+                hasil = [benar, potong(a[0], a[1])]
+            selain jika nama == "potong" maka:
+                hasil = [benar, potong(a[0], a[1], a[2])]
+            selain jika nama == "pisah" dan panjang(a) == 1 maka:
+                hasil = [benar, pisah(a[0])]
+            selain jika nama == "pisah" maka:
+                hasil = [benar, pisah(a[0], a[1])]
+            selain jika nama == "gabung" maka:
+                hasil = [benar, gabung(a[0], a[1])]
+            selain jika nama == "huruf_besar" maka:
+                hasil = [benar, huruf_besar(a[0])]
+            selain jika nama == "huruf_kecil" maka:
+                hasil = [benar, huruf_kecil(a[0])]
+            selain jika nama == "rapikan" maka:
+                hasil = [benar, rapikan(a[0])]
+            selain jika nama == "ganti" maka:
+                hasil = [benar, ganti(a[0], a[1], a[2])]
+            selain jika nama == "mengandung" maka:
+                hasil = [benar, mengandung(a[0], a[1])]
+            selain jika nama == "kunci" maka:
+                hasil = [benar, kunci(a[0])]
+            selain jika nama == "ada_kunci" maka:
+                hasil = [benar, ada_kunci(a[0], a[1])]
+            selain jika nama == "pecahan" maka:
+                hasil = [benar, pecahan(a[0], a[1])]
+            selain jika nama == "pembilang" maka:
+                hasil = [benar, pembilang(a[0])]
+            selain jika nama == "penyebut" maka:
+                hasil = [benar, penyebut(a[0])]
+            selain jika nama == "desimal" maka:
+                hasil = [benar, desimal(a[0])]
+            selain jika nama == "hari_ini" maka:
+                hasil = [benar, hari_ini()]
+            selain jika nama == "nama_hari" dan panjang(a) == 0 maka:
+                hasil = [benar, nama_hari()]
+            selain jika nama == "nama_hari" maka:
+                hasil = [benar, nama_hari(a[0])]
+            selain jika nama == "format_tanggal" maka:
+                hasil = [benar, format_tanggal(a[0])]
+            selain jika nama == "hisab_verifikasi" maka:
+                hasil = [benar, hisab.verifikasi()]
+            selain jika nama == "argumen" maka:
+                hasil = [benar, mesin["argumen_program"]]
+            selain jika nama == "baca_berkas" maka:
+                hasil = [benar, baca_berkas(a[0])]
+            selain jika nama == "tulis_berkas" maka:
+                tulis_berkas(a[0], a[1])
+                hasil = [benar, nilai_kosong()]
+            selain jika nama == "masukan" dan panjang(a) == 0 maka:
+                hasil = [benar, masukan()]
+            selain jika nama == "masukan" maka:
+                hasil = [benar, masukan(a[0])]
+            selain:
+                mesin["galat"] = "builtin tidak dikenal VM: " + nama
+        jika_gagal galat_builtin:
+            mesin["galat"] = "builtin " + nama + " gagal: " + galat_builtin
+        kembali hasil
+
+    ayat jalankan(baris_semua, argumen_program):
+        tafsir: --- tabayyun header: BISMILLAH lalu NIAT wajib ---
         bersih = []
         untuk setiap b dalam baris_semua:
             r = rapikan(b)
             jika panjang(r) > 0 dan potong(r, 0, 1) != "#" maka:
-                bersih = tambah(bersih, r)
-        jika panjang(bersih) < 2 atau bersih[0] != "BISMILLAH" maka:
+                tafsir: Buang indentasi saja; isi PUSH_TEKS boleh
+                tafsir: berawalan/berakhiran spasi yang bermakna.
+                baris_bersih = b
+                ulangi selama panjang(baris_bersih) > 0 dan baris_bersih[0] == " ":
+                    baris_bersih = potong(baris_bersih, 1, panjang(baris_bersih))
+                jika panjang(baris_bersih) > 0 dan potong(baris_bersih, panjang(baris_bersih) - 1, panjang(baris_bersih)) == "\r" maka:
+                    baris_bersih = potong(baris_bersih, 0, panjang(baris_bersih) - 1)
+                bersih = tambah(bersih, baris_bersih)
+        jika panjang(bersih) < 2 atau rapikan(bersih[0]) != "BISMILLAH" maka:
             ucap("GALAT VM: program bytecode tanpa BISMILLAH ditolak")
             kembali salah
-        jika potong(bersih[1], 0, 4) != "NIAT" maka:
+        jika potong(rapikan(bersih[1]), 0, 4) != "NIAT" maka:
             ucap("GALAT VM: program bytecode tanpa NIAT ditolak")
             kembali salah
-        niat_program = rapikan(potong(bersih[1], 4, panjang(bersih[1])))
+        niat_program = rapikan(potong(rapikan(bersih[1]), 4, panjang(rapikan(bersih[1]))))
         ucap_bersih("Niat program: " + niat_program)
 
-        # --- rakit instruksi + label ---
+        tafsir: --- rakit instruksi + label ---
         instruksi = []
         label = {}
         i = 2
         ulangi selama i < panjang(bersih):
             b = bersih[i]
-            jika potong(b, panjang(b) - 1, panjang(b)) == ":" maka:
-                label[potong(b, 0, panjang(b) - 1)] = panjang(instruksi)
+            rapih = rapikan(b)
+            jika potong(rapih, panjang(rapih) - 1, panjang(rapih)) == ":" dan tidak mengandung(rapih, " ") maka:
+                label[potong(rapih, 0, panjang(rapih) - 1)] = panjang(instruksi)
+            selain jika potong(b, 0, 10) == "PUSH_TEKS " maka:
+                instruksi = tambah(instruksi, ["PUSH_TEKS", potong(b, 10, panjang(b))])
+            selain jika rapih == "PUSH_TEKS" maka:
+                instruksi = tambah(instruksi, ["PUSH_TEKS", ""])
             selain:
                 sp = 0
-                ulangi selama sp < panjang(b) dan b[sp] != " ":
+                ulangi selama sp < panjang(rapih) dan rapih[sp] != " ":
                     sp = sp + 1
-                op = potong(b, 0, sp)
+                op = potong(rapih, 0, sp)
                 arg = ""
-                jika sp < panjang(b) maka:
-                    arg = rapikan(potong(b, sp + 1, panjang(b)))
+                jika sp < panjang(rapih) maka:
+                    arg = rapikan(potong(rapih, sp + 1, panjang(rapih)))
                 instruksi = tambah(instruksi, [op, arg])
             i = i + 1
 
-        mesin = {"tumpukan": [], "variabel": {}, "panggilan": [], "galat": ""}
+        mesin = {"tumpukan": [], "variabel": {}, "bingkai": [], "panggilan": [], "penangkap": [], "galat": "", "argumen_program": argumen_program, "nilai_terverifikasi": [], "amanah_beku": []}
         pc = 0
         langkah = 0
         batas = 1000000
@@ -113,6 +312,7 @@ surah MesinVirtual:
         ulangi selama tidak selesai_vm dan pc < panjang(instruksi):
             langkah = langkah + 1
             jika langkah > batas maka:
+                ucap_bersih("GALAT VM: batas langkah terlampaui (laa tufsidu)")
                 mesin["galat"] = "batas langkah terlampaui (laa tufsidu)"
                 selesai_vm = benar
             selain:
@@ -120,83 +320,207 @@ surah MesinVirtual:
                 arg = instruksi[pc][1]
                 pc = pc + 1
                 jika op == "PUSH" maka:
-                    dorong(mesin, nilai_push(arg), salah)
+                    tawakkal:
+                        dorong(mesin, nilai_push(arg), salah, salah)
+                    jika_gagal galat_push:
+                        mesin["galat"] = "PUSH tidak sah: " + arg
                 selain jika op == "PUSH_TEKS" maka:
-                    dorong(mesin, arg, salah)
+                    dorong(mesin, lepas_escape(arg), salah, salah)
                 selain jika op == "HARAM" maka:
                     v = ambil(mesin)
-                    dorong(mesin, v[0], benar)
+                    dorong(mesin, v[0], benar, salah)
                 selain jika op == "TAUBAT" maka:
                     v = ambil(mesin)
-                    bersih_nilai = v[0]
-                    jika teks(bersih_nilai) == bersih_nilai maka:
-                        tabayyun(bersih_nilai, pemeriksa_vm)
-                        bersih_nilai = taubat(bersih_nilai)
-                    dorong(mesin, bersih_nilai, salah)
+                    jika v[1] dan tidak sudah_terverifikasi(mesin, v) maka:
+                        mesin["galat"] = "data haram belum terverifikasi: tabayyun dulu sebelum taubat"
+                    selain:
+                        bersih_nilai = v[0]
+                        jika adalah_teks(bersih_nilai) maka:
+                            tabayyun(bersih_nilai, pemeriksa_vm)
+                            bersih_nilai = taubat(bersih_nilai)
+                        dorong(mesin, bersih_nilai, salah, salah)
                 selain jika op == "TABAYYUN" maka:
                     v = ambil(mesin)
-                    dorong(mesin, tidak v[1], salah)
+                    dorong(mesin, tidak v[1] dan tidak kosong_vm(v[0]), salah, salah)
+                selain jika op == "TABAYYUN_VAR" maka:
+                    hasil_cek = ambil(mesin)
+                    jika kebenaran_vm(hasil_cek[0]) maka:
+                        hasil_cari = cari_vars(mesin, arg)
+                        jika hasil_cari[0] maka:
+                            vars_cek = hasil_cari[1]
+                            lama_cek = vars_cek[arg]
+                            vars_cek[arg] = [lama_cek[0], lama_cek[1], lama_cek[2], lama_cek[3], lama_cek[4], benar]
+                    dorong(mesin, kebenaran_vm(hasil_cek[0]), salah, salah)
+                selain jika op == "TABAYYUN_NILAI" maka:
+                    hasil_cek = ambil(mesin)
+                    nilai_cek = ambil(mesin)
+                    jika kebenaran_vm(hasil_cek[0]) maka:
+                        mesin["nilai_terverifikasi"] = tambah(mesin["nilai_terverifikasi"], nilai_cek[0])
+                    dorong(mesin, kebenaran_vm(hasil_cek[0]), salah, salah)
                 selain jika op == "TEKS" maka:
                     v = ambil(mesin)
-                    dorong(mesin, teks(v[0]), v[1])
+                    dorong(mesin, teks_vm(v[0]), v[1], v[2])
+                selain jika op == "BOOL" maka:
+                    v = ambil(mesin)
+                    dorong(mesin, kebenaran_vm(v[0]), v[1], salah)
                 selain jika op == "DUP" maka:
                     t = mesin["tumpukan"]
-                    atas = t[panjang(t) - 1]
-                    dorong(mesin, atas[0], atas[1])
+                    jika panjang(t) == 0 maka:
+                        mesin["galat"] = "tumpukan kosong"
+                    selain:
+                        atas = t[panjang(t) - 1]
+                        dorong(mesin, atas[0], atas[1], atas[2])
                 selain jika op == "POP" maka:
                     ambil(mesin)
-                selain jika mengandung(["ADD", "SUB", "MUL", "DIV", "MOD"], op) maka:
+                selain jika mengandung(["ADD", "SUB", "MUL", "DIV", "DIVBULAT", "MOD"], op) maka:
                     o = dua_operand(mesin)
                     a = o[0][0]
                     b = o[1][0]
                     hasil = 0
-                    jika op == "ADD" maka:
-                        hasil = a + b
-                    selain jika op == "SUB" maka:
-                        hasil = a - b
-                    selain jika op == "MUL" maka:
-                        hasil = a * b
-                    selain jika op == "DIV" maka:
-                        jika b == 0 maka:
-                            mesin["galat"] = "pembagian dengan nol"
-                        selain:
-                            hasil = a / b
+                    jika (op == "DIV" atau op == "DIVBULAT" atau op == "MOD") dan b == 0 maka:
+                        mesin["galat"] = "pembagian dengan nol"
                     selain:
-                        hasil = a % b
-                    dorong(mesin, hasil, o[2])
+                        tawakkal:
+                            jika op == "ADD" maka:
+                                hasil = a + b
+                            selain jika op == "SUB" maka:
+                                hasil = a - b
+                            selain jika op == "MUL" maka:
+                                hasil = a * b
+                            selain jika op == "DIV" maka:
+                                hasil = a / b
+                            selain jika op == "DIVBULAT" maka:
+                                hasil = a // b
+                            selain:
+                                hasil = a % b
+                        jika_gagal galat_hitung:
+                            mesin["galat"] = "operasi " + op + " gagal: " + galat_hitung
+                    dorong(mesin, hasil, o[2], salah)
                 selain jika mengandung(["EQ", "NE", "LT", "LE", "GT", "GE"], op) maka:
                     o = dua_operand(mesin)
                     a = o[0][0]
                     b = o[1][0]
                     hasil = salah
-                    jika op == "EQ" maka:
-                        hasil = a == b
-                    selain jika op == "NE" maka:
-                        hasil = a != b
-                    selain jika op == "LT" maka:
-                        hasil = a < b
-                    selain jika op == "LE" maka:
-                        hasil = a <= b
-                    selain jika op == "GT" maka:
-                        hasil = a > b
-                    selain:
-                        hasil = a >= b
-                    dorong(mesin, hasil, o[2])
+                    tawakkal:
+                        jika op == "EQ" maka:
+                            hasil = a == b
+                        selain jika op == "NE" maka:
+                            hasil = a != b
+                        selain jika op == "LT" maka:
+                            hasil = a < b
+                        selain jika op == "LE" maka:
+                            hasil = a <= b
+                        selain jika op == "GT" maka:
+                            hasil = a > b
+                        selain:
+                            hasil = a >= b
+                    jika_gagal galat_banding:
+                        mesin["galat"] = "perbandingan " + op + " gagal: " + galat_banding
+                    dorong(mesin, hasil, o[2], salah)
                 selain jika op == "DAN" atau op == "ATAU" maka:
                     o = dua_operand(mesin)
                     jika op == "DAN" maka:
-                        dorong(mesin, o[0][0] dan o[1][0], o[2])
+                        dorong(mesin, kebenaran_vm(o[0][0]) dan kebenaran_vm(o[1][0]), o[2], salah)
                     selain:
-                        dorong(mesin, o[0][0] atau o[1][0], o[2])
+                        dorong(mesin, kebenaran_vm(o[0][0]) atau kebenaran_vm(o[1][0]), o[2], salah)
                 selain jika op == "TIDAK" maka:
                     v = ambil(mesin)
-                    dorong(mesin, tidak v[0], v[1])
+                    dorong(mesin, tidak kebenaran_vm(v[0]), v[1], salah)
+                selain jika op == "DAFTAR" maka:
+                    n = angka(arg)
+                    sementara = []
+                    haram_daftar = salah
+                    k = 0
+                    ulangi selama k < n:
+                        v = ambil(mesin)
+                        sementara = tambah(sementara, v[0])
+                        haram_daftar = haram_daftar atau v[1]
+                        k = k + 1
+                    daftar_baru = []
+                    k = panjang(sementara) - 1
+                    ulangi selama k >= 0:
+                        daftar_baru = tambah(daftar_baru, sementara[k])
+                        k = k - 1
+                    dorong(mesin, daftar_baru, haram_daftar, salah)
+                selain jika op == "KAMUS" maka:
+                    n = angka(arg)
+                    sementara = []
+                    haram_kamus = salah
+                    k = 0
+                    ulangi selama k < n * 2:
+                        v = ambil(mesin)
+                        sementara = tambah(sementara, v[0])
+                        haram_kamus = haram_kamus atau v[1]
+                        k = k + 1
+                    kamus_baru = {}
+                    k = panjang(sementara) - 2
+                    ulangi selama k >= 0:
+                        kamus_baru[sementara[k + 1]] = sementara[k]
+                        k = k - 2
+                    dorong(mesin, kamus_baru, haram_kamus, salah)
+                selain jika op == "INDEKS" maka:
+                    indeks = ambil(mesin)
+                    wadah = ambil(mesin)
+                    hasil_indeks = nilai_kosong()
+                    tawakkal:
+                        hasil_indeks = wadah[0][indeks[0]]
+                    jika_gagal galat_indeks:
+                        tafsir: Kamus diindeks angka = kunci ke-n
+                        tafsir: (untuk setiap atas kamus).
+                        tawakkal:
+                            hasil_indeks = kunci(wadah[0])[indeks[0]]
+                        jika_gagal galat_indeks2:
+                            mesin["galat"] = "indeks tidak sah: " + teks(indeks[0])
+                    dorong(mesin, hasil_indeks, wadah[1] atau indeks[1], salah)
+                selain jika op == "SIMPAN_INDEKS" maka:
+                    nilai_baru = ambil(mesin)
+                    indeks = ambil(mesin)
+                    wadah = ambil(mesin)
+                    salinan = wadah[0]
+                    jika mengandung(mesin["amanah_beku"], wadah[0]) maka:
+                        mesin["galat"] = "isi amanah beku tidak boleh diubah, termasuk lewat alias"
+                    selain:
+                        tawakkal:
+                            jika adalah_teks(wadah[0]) maka:
+                                mesin["galat"] = "teks tidak bisa diubah lewat indeks"
+                            selain:
+                                salinan[indeks[0]] = nilai_baru[0]
+                        jika_gagal galat_simpan:
+                            mesin["galat"] = "tulis indeks gagal: " + teks(indeks[0])
+                    dorong(mesin, salinan, wadah[1] atau indeks[1] atau nilai_baru[1], salah)
+                selain jika op == "PANJANG" maka:
+                    v = ambil(mesin)
+                    hasil_panjang = 0
+                    tawakkal:
+                        jika adalah_teks(v[0]) dan v[0] == nilai_kosong() maka:
+                            mesin["galat"] = "panjang() hanya untuk teks/daftar/kamus"
+                        selain:
+                            hasil_panjang = panjang(v[0])
+                    jika_gagal galat_panjang2:
+                        mesin["galat"] = "panjang() hanya untuk teks/daftar/kamus"
+                    dorong(mesin, hasil_panjang, v[1], salah)
                 selain jika op == "AMANAH" atau op == "AMANAH_HALAL" maka:
-                    vars = mesin["variabel"]
-                    vars[arg] = [0, salah, benar, salah, op == "AMANAH_HALAL"]
+                    vars = vars_tujuan(mesin, arg)
+                    vars[arg] = [nilai_kosong(), salah, benar, salah, op == "AMANAH_HALAL", salah]
+                selain jika op == "LOKAL" maka:
+                    bingkai = mesin["bingkai"]
+                    jika panjang(bingkai) == 0 maka:
+                        mesin["galat"] = "LOKAL di luar ayat"
+                    selain:
+                        atas = bingkai[panjang(bingkai) - 1]
+                        jika tidak ada_kunci(atas, arg) maka:
+                            atas[arg] = [nilai_kosong(), salah, salah, salah, salah, salah]
+                selain jika op == "PARAM" maka:
+                    v = ambil(mesin)
+                    bingkai = mesin["bingkai"]
+                    jika panjang(bingkai) == 0 maka:
+                        mesin["galat"] = "PARAM di luar ayat"
+                    selain:
+                        atas = bingkai[panjang(bingkai) - 1]
+                        atas[arg] = [v[0], v[1], salah, benar, salah, v[2]]
                 selain jika op == "STORE" maka:
                     v = ambil(mesin)
-                    vars = mesin["variabel"]
+                    vars = vars_tujuan(mesin, arg)
                     jika ada_kunci(vars, arg) maka:
                         lama = vars[arg]
                         jika lama[2] dan lama[3] maka:
@@ -204,49 +528,174 @@ surah MesinVirtual:
                         selain jika lama[4] dan v[1] maka:
                             mesin["galat"] = "data haram tidak boleh masuk amanah halal '" + arg + "'"
                         selain:
-                            vars[arg] = [v[0], v[1], lama[2], benar, lama[4]]
+                            vars[arg] = [v[0], v[1], lama[2], benar, lama[4], v[2]]
+                            jika lama[2] maka:
+                                catat_beku(mesin, v[0], 0)
                     selain:
-                        vars[arg] = [v[0], v[1], salah, benar, salah]
+                        vars[arg] = [v[0], v[1], salah, benar, salah, v[2]]
                 selain jika op == "LOAD" maka:
-                    vars = mesin["variabel"]
-                    jika ada_kunci(vars, arg) dan vars[arg][3] maka:
-                        dorong(mesin, vars[arg][0], vars[arg][1])
+                    hasil_cari = cari_vars(mesin, arg)
+                    jika hasil_cari[0] dan hasil_cari[1][arg][3] maka:
+                        entri = hasil_cari[1][arg]
+                        dorong(mesin, entri[0], entri[1], entri[5])
                     selain:
                         mesin["galat"] = "variabel '" + arg + "' belum diisi"
-                selain jika op == "JMP" maka:
-                    pc = label[arg]
-                selain jika op == "JZ" maka:
-                    v = ambil(mesin)
-                    jika v[0] == salah atau v[0] == 0 maka:
-                        pc = label[arg]
+                selain jika op == "JMP" atau op == "JZ" atau op == "JZ_KEKAL" atau op == "JNZ_KEKAL" maka:
+                    lompat = op == "JMP"
+                    jika op != "JMP" maka:
+                        v = ambil(mesin)
+                        jika op == "JZ_KEKAL" atau op == "JNZ_KEKAL" maka:
+                            dorong(mesin, v[0], v[1], v[2])
+                        lompat = tidak kebenaran_vm(v[0])
+                        jika op == "JNZ_KEKAL" maka:
+                            lompat = kebenaran_vm(v[0])
+                    jika lompat maka:
+                        jika ada_kunci(label, arg) maka:
+                            pc = label[arg]
+                        selain:
+                            mesin["galat"] = "label tidak ditemukan: " + arg
                 selain jika op == "CALL" maka:
-                    mesin["panggilan"] = tambah(mesin["panggilan"], pc)
-                    pc = label[arg]
+                    jika ada_kunci(label, arg) maka:
+                        mesin["panggilan"] = tambah(mesin["panggilan"], pc)
+                        pc = label[arg]
+                    selain:
+                        mesin["galat"] = "label tidak ditemukan: " + arg
+                selain jika op == "CALLF" maka:
+                    bagian = pisah(arg, " ")
+                    nama_ayat = bagian[0]
+                    jika ada_kunci(label, nama_ayat) maka:
+                        mesin["panggilan"] = tambah(mesin["panggilan"], pc)
+                        mesin["bingkai"] = tambah(mesin["bingkai"], {})
+                        pc = label[nama_ayat]
+                    selain:
+                        mesin["galat"] = "ayat tidak ditemukan: " + nama_ayat
                 selain jika op == "RET" maka:
                     p = mesin["panggilan"]
-                    pc = p[panjang(p) - 1]
-                    mesin["panggilan"] = potong(p, 0, panjang(p) - 1)
-                selain jika op == "UCAP" maka:
+                    jika panjang(p) == 0 maka:
+                        mesin["galat"] = "RET di luar subrutin"
+                    selain:
+                        pc = p[panjang(p) - 1]
+                        mesin["panggilan"] = potong(p, 0, panjang(p) - 1)
+                selain jika op == "RETF" maka:
                     v = ambil(mesin)
-                    jika v[1] maka:
+                    p = mesin["panggilan"]
+                    jika panjang(p) == 0 maka:
+                        mesin["galat"] = "kembali di luar ayat"
+                    selain:
+                        pc = p[panjang(p) - 1]
+                        mesin["panggilan"] = potong(p, 0, panjang(p) - 1)
+                        mesin["bingkai"] = potong(mesin["bingkai"], 0, panjang(mesin["bingkai"]) - 1)
+                        dorong(mesin, v[0], v[1], v[2])
+                selain jika op == "TAWAKKAL" maka:
+                    jika ada_kunci(label, arg) maka:
+                        mesin["penangkap"] = tambah(mesin["penangkap"], [label[arg], panjang(mesin["tumpukan"]), panjang(mesin["bingkai"]), panjang(mesin["panggilan"])])
+                    selain:
+                        mesin["galat"] = "label tidak ditemukan: " + arg
+                selain jika op == "LEPAS_TAWAKKAL" maka:
+                    penangkap = mesin["penangkap"]
+                    jika panjang(penangkap) > 0 maka:
+                        mesin["penangkap"] = potong(penangkap, 0, panjang(penangkap) - 1)
+                selain jika op == "BUILTIN" maka:
+                    bagian = pisah(arg, " ")
+                    nama_builtin = bagian[0]
+                    n = angka(bagian[1])
+                    sementara = []
+                    haram_builtin = salah
+                    terverifikasi_builtin = salah
+                    k = 0
+                    ulangi selama k < n:
+                        v = ambil(mesin)
+                        sementara = tambah(sementara, v)
+                        haram_builtin = haram_builtin atau v[1]
+                        terverifikasi_builtin = v[2]
+                        k = k + 1
+                    argumen_vm = []
+                    k = panjang(sementara) - 1
+                    ulangi selama k >= 0:
+                        argumen_vm = tambah(argumen_vm, sementara[k][0])
+                        k = k - 1
+                    jika nama_builtin == "taubat" maka:
+                        jika haram_builtin dan tidak terverifikasi_builtin dan tidak mengandung(mesin["nilai_terverifikasi"], argumen_vm[0]) maka:
+                            mesin["galat"] = "data haram belum terverifikasi: tabayyun dulu sebelum taubat"
+                            dorong(mesin, nilai_kosong(), salah, salah)
+                        selain:
+                            bersih_nilai = argumen_vm[0]
+                            jika adalah_teks(bersih_nilai) maka:
+                                tabayyun(bersih_nilai, pemeriksa_vm)
+                                jika panjang(argumen_vm) > 1 maka:
+                                    bersih_nilai = taubat(bersih_nilai, argumen_vm[1])
+                                selain:
+                                    bersih_nilai = taubat(bersih_nilai)
+                            dorong(mesin, bersih_nilai, salah, salah)
+                    selain jika nama_builtin == "ucap" maka:
+                        jika haram_builtin maka:
+                            mesin["galat"] = "data haram ditolak UCAP (taubat dulu)"
+                        selain:
+                            teks_ucap = ""
+                            k = 0
+                            ulangi selama k < panjang(argumen_vm):
+                                jika k > 0 maka:
+                                    teks_ucap = teks_ucap + " "
+                                teks_ucap = teks_ucap + teks_vm(argumen_vm[k])
+                                k = k + 1
+                            ucap_bersih(teks_ucap)
+                        dorong(mesin, nilai_kosong(), salah, salah)
+                    selain:
+                        hasil_builtin = panggil_builtin(mesin, nama_builtin, argumen_vm)
+                        haram_hasil = haram_builtin atau mengandung(["argumen", "baca_berkas", "masukan"], nama_builtin)
+                        dorong(mesin, hasil_builtin[1], haram_hasil, salah)
+                selain jika op == "UCAP" atau op == "UCAP_N" maka:
+                    n = 1
+                    jika op == "UCAP_N" maka:
+                        n = angka(arg)
+                    sementara = []
+                    haram_ucap = salah
+                    k = 0
+                    ulangi selama k < n:
+                        v = ambil(mesin)
+                        sementara = tambah(sementara, v[0])
+                        haram_ucap = haram_ucap atau v[1]
+                        k = k + 1
+                    jika haram_ucap maka:
                         mesin["galat"] = "data haram ditolak UCAP (taubat dulu)"
                     selain:
-                        ucap_bersih(teks(v[0]))
+                        teks_ucap = ""
+                        k = panjang(sementara) - 1
+                        ulangi selama k >= 0:
+                            jika k < panjang(sementara) - 1 maka:
+                                teks_ucap = teks_ucap + " "
+                            teks_ucap = teks_ucap + teks_vm(sementara[k])
+                            k = k - 1
+                        ucap_bersih(teks_ucap)
                 selain jika op == "HISAB" maka:
                     v = ambil(mesin)
                     jika v[1] maka:
                         mesin["galat"] = "data haram ditolak HISAB (taubat dulu)"
                     selain:
-                        catatan_hisab = teks(v[0])
+                        catatan_hisab = teks_vm(v[0])
                         tabayyun(catatan_hisab, pemeriksa_vm)
                         hisab.catat(taubat(catatan_hisab))
                 selain jika op == "HALT" maka:
                     selesai_vm = benar
                 selain:
                     mesin["galat"] = "opcode tidak dikenal: " + op
-                jika panjang(mesin["galat"]) > 0 maka:
-                    ucap_bersih("GALAT VM: " + mesin["galat"])
-                    selesai_vm = benar
+                jika panjang(mesin["galat"]) > 0 dan tidak selesai_vm maka:
+                    penangkap = mesin["penangkap"]
+                    jika panjang(penangkap) > 0 maka:
+                        tafsir: tawakkal program menangkap galat VM:
+                        tafsir: pulihkan tumpukan/bingkai/panggilan,
+                        tafsir: pesan galat jadi nilai di tumpukan.
+                        tangkap = penangkap[panjang(penangkap) - 1]
+                        mesin["penangkap"] = potong(penangkap, 0, panjang(penangkap) - 1)
+                        mesin["tumpukan"] = potong(mesin["tumpukan"], 0, tangkap[1])
+                        mesin["bingkai"] = potong(mesin["bingkai"], 0, tangkap[2])
+                        mesin["panggilan"] = potong(mesin["panggilan"], 0, tangkap[3])
+                        dorong(mesin, mesin["galat"], salah, salah)
+                        mesin["galat"] = ""
+                        pc = tangkap[0]
+                    selain:
+                        ucap_bersih("GALAT VM: " + mesin["galat"])
+                        selesai_vm = benar
         kembali panjang(mesin["galat"]) == 0
 
     ayat utama:
@@ -261,7 +710,7 @@ surah MesinVirtual:
                 isi = baca_berkas(jalur)
             jika_gagal galat_baca:
                 isi = baca_berkas("../" + jalur)
-            ok = jalankan(pisah(isi, "\n"))
+            ok = jalankan(pisah(isi, "\n"), potong(a, 1, panjang(a)))
             jika ok maka:
                 hisab.catat("VM selesai tanpa galat: " + jalur)
             selain:

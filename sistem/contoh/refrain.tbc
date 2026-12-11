@@ -1,0 +1,40 @@
+BISMILLAH
+NIAT mengingat nikmat dengan pengulangan
+PUSH_TEKS mata yang melihat
+PUSH_TEKS telinga yang mendengar
+PUSH_TEKS akal yang berpikir
+PUSH_TEKS hati yang merasa
+PUSH_TEKS rezeki hari ini
+DAFTAR 5
+STORE nikmat
+LOAD nikmat
+STORE __wadah1
+PUSH 0
+STORE __indeks2
+setiap_mulai_3:
+LOAD __indeks2
+LOAD __wadah1
+PANJANG
+LT
+JZ setiap_akhir_5
+LOAD __wadah1
+LOAD __indeks2
+INDEKS
+STORE n
+PUSH_TEKS Nikmat: 
+LOAD n
+ADD
+UCAP_N 1
+PUSH_TEKS Fabiayyi ala'i rabbikuma tukadzdziban
+UCAP_N 1
+setiap_lanjut_4:
+LOAD __indeks2
+PUSH 1
+ADD
+STORE __indeks2
+JMP setiap_mulai_3
+setiap_akhir_5:
+PUSH_TEKS menghitung nikmat selesai
+HISAB
+__akhir_program:
+HALT

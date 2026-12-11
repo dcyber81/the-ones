@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Tes compiler THE ONES -> EVM: vault-mini.ones menjadi bytecode
 langsung (tanpa Solidity), di-deploy ke anvil lokal, skenario
-setor/karantina/lepas-karantina-oleh-amil/tarik + penolakan
-dijalankan lewat cast. Amil = pen-deploy (immutable, disimpan
-init code); tes men-deploy dari akun ketiga supaya amil terpisah
-dari pemilik saldo dan penyetor asing.
+setor/karantina/lepas-karantina-dengan-hash-bukti/rotasi-amil/tarik
++ penolakan dijalankan lewat cast. Amil awal = pen-deploy (disimpan
+init code ke slot storage); tes men-deploy dari akun ketiga supaya
+amil terpisah dari pemilik saldo dan penyetor asing, lalu merotasi
+amil ke akun keempat dan membuktikan amil lama kehilangan kuasa
+lepas sedangkan amil baru bisa melepas dengan hash bukti.
 
 Jalankan dari root repo:  python3 tests/test_evm.py
 Butuh Foundry (anvil+cast) di ~/workspace/tools/foundry/bin atau PATH.
@@ -60,10 +62,10 @@ cek("ukuran bytecode masuk akal (< 2 KB)", 100 < ukuran_total < 2048,
     f"{ukuran_total} byte")
 # Selector = 4 byte pertama keccak256(tandatangan), dihitung compiler
 # sendiri dalam THE ONES; nilai acuan dari perhitungan independen.
-for selector in ["89efdb4d", "029acbc0", "c086955d", "84d9bc38",
-                 "557affc0", "707f6fbc", "f7949e75"]:
+for selector in ["89efdb4d", "029acbc0", "a8a7a881", "0bddc2f9",
+                 "84d9bc38", "557affc0", "707f6fbc", "f7949e75"]:
     cek(f"selector {selector} ada di bytecode", selector in bytecode)
-for topic in ["22c18fe8", "a05d5a9a", "ddb18ed4", "f24a421b"]:
+for topic in ["22c18fe8", "a05d5a9a", "ddb18ed4", "a933846a", "c10db3f9"]:
     cek(f"topic hisab {topic} ada di bytecode", topic in bytecode)
 
 # Program kontrak tanpa bismillah ditolak compiler sebelum bytecode lahir.
@@ -98,10 +100,16 @@ rpc = f"http://127.0.0.1:{port}"
 K0 = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 K1 = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
 K2 = "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a"
+K3 = "0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6"
 A0 = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
 A1 = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
-A2 = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"  # pen-deploy = amil
+A2 = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"  # pen-deploy = amil awal
+A3 = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"  # amil baru sesudah rotasi
 ETH = 10 ** 18
+# Hash bukti tabayyun contoh: keccak256 dokumen bukti di luar rantai.
+# Di rantai hash ini hanya dicatat di hisab, tidak diverifikasi.
+HASH_BUKTI = ("0xaef50bc041c72ba38c76e9eef9ae522b72756f9b0b3516a10de6"
+              "fb418b7fdfab")
 
 
 def cast_jalankan(args):
@@ -136,14 +144,14 @@ try:
         time.sleep(0.2)
 
     print("== Deploy + skenario di anvil lokal ==")
-    # Deploy dari A2: amil immutable = pen-deploy, terpisah dari
+    # Deploy dari A2: amil awal = pen-deploy, terpisah dari
     # pemilik (A0) dan penyetor asing (A1).
     deploy = kirim(K2, "--create", bytecode)
     cek("deploy bytecode berhasil", deploy is not None
         and deploy["status"] == "0x1")
     alamat = deploy["contractAddress"]
     kode = cast_jalankan(["code", alamat]).stdout.strip()
-    cek("runtime terpasang 859 byte", (len(kode) - 2) // 2 == 859,
+    cek("runtime terpasang 1034 byte", (len(kode) - 2) // 2 == 1034,
         f"{(len(kode) - 2) // 2} byte")
     hasil_amil = cast_jalankan(
         ["call", "--from", A0, alamat, "amil_saya()(address)"])
@@ -198,35 +206,79 @@ try:
     cek("saldo kontrak = 1.1 ETH (0.6 bersih + 0.5 karantina)",
         saldo_kontrak == ETH * 11 // 10, str(saldo_kontrak))
 
-    print("== Pelepasan karantina oleh amil ==")
+    print("== Pelepasan karantina: hash bukti + hanya amil ==")
+    lepas = "lepas_karantina(address,uint256)"
+    cek("ditolak: amil melepas dengan hash bukti nol",
+        kirim(K2, alamat, lepas, A0, "0") is None)
     cek("ditolak: penyetor asing (A1) melepas karantina",
-        kirim(K1, alamat, "lepas_karantina(address)", A0) is None)
+        kirim(K1, alamat, lepas, A0, HASH_BUKTI) is None)
     cek("ditolak: pemilik (A0, bukan amil) melepas karantinanya sendiri",
-        kirim(K0, alamat, "lepas_karantina(address)", A0) is None)
+        kirim(K0, alamat, lepas, A0, HASH_BUKTI) is None)
     cek("ditolak: amil melepas karantina kosong (A1)",
-        kirim(K2, alamat, "lepas_karantina(address)", A1) is None)
+        kirim(K2, alamat, lepas, A1, HASH_BUKTI) is None)
     cek("ditolak: lepas_karantina sambil melampirkan ETH",
-        kirim(K2, alamat, "lepas_karantina(address)", A0,
-              nilai="0.1ether") is None)
+        kirim(K2, alamat, lepas, A0, HASH_BUKTI, nilai="0.1ether") is None)
     cek("karantina A0 utuh sesudah penolakan pelepasan",
         panggil(A0, alamat, "karantina_saya()(uint256)") == ETH // 2)
 
-    tx = kirim(K2, alamat, "lepas_karantina(address)", A0)
+    print("== Rotasi amil (syura/amanah) ==")
+    cek("ditolak: bukan amil (A0) merotasi amil",
+        kirim(K0, alamat, "ganti_amil(address)", A3) is None)
+    cek("ditolak: bukan amil (A1) merotasi amil ke dirinya",
+        kirim(K1, alamat, "ganti_amil(address)", A1) is None)
+    cek("ditolak: amil merotasi ke alamat nol",
+        kirim(K2, alamat, "ganti_amil(address)",
+              "0x0000000000000000000000000000000000000000") is None)
+    cek("ditolak: ganti_amil sambil melampirkan ETH",
+        kirim(K2, alamat, "ganti_amil(address)", A3, nilai="0.1ether") is None)
+    hasil_amil = cast_jalankan(
+        ["call", "--from", A0, alamat, "amil_saya()(address)"])
+    cek("amil masih A2 sesudah penolakan rotasi",
+        hasil_amil.returncode == 0
+        and hasil_amil.stdout.strip().lower() == A2.lower(),
+        hasil_amil.stdout.strip())
+
+    tx = kirim(K2, alamat, "ganti_amil(address)", A3)
     log = tx["logs"][0] if tx and tx["logs"] else {}
-    cek("amil melepas karantina A0 + hisab KarantinaDilepas 3 topic",
+    cek("amil merotasi ke A3 + hisab AmilDiganti 3 topic",
         tx is not None and tx["status"] == "0x1"
         and len(tx["logs"]) == 1 and len(log.get("topics", [])) == 3
-        and log["topics"][0].startswith("0xf24a421b"))
-    cek("hisab pelepasan: terindeks amil A2 + pemilik A0, data 0.5 ETH",
+        and log["topics"][0].startswith("0xc10db3f9"))
+    cek("hisab rotasi: terindeks amil lama A2 + amil baru A3, tanpa data",
         log["topics"][1].lower().endswith(A2[2:].lower())
+        and log["topics"][2].lower().endswith(A3[2:].lower())
+        and log["data"] == "0x")
+    hasil_amil = cast_jalankan(
+        ["call", "--from", A0, alamat, "amil_saya()(address)"])
+    cek("amil_saya = A3 sesudah rotasi",
+        hasil_amil.returncode == 0
+        and hasil_amil.stdout.strip().lower() == A3.lower(),
+        hasil_amil.stdout.strip())
+    cek("ditolak: amil lama (A2) melepas karantina sesudah rotasi",
+        kirim(K2, alamat, lepas, A0, HASH_BUKTI) is None)
+    cek("ditolak: amil lama (A2) merotasi balik",
+        kirim(K2, alamat, "ganti_amil(address)", A2) is None)
+    cek("karantina A0 utuh sesudah rotasi",
+        panggil(A0, alamat, "karantina_saya()(uint256)") == ETH // 2)
+
+    tx = kirim(K3, alamat, lepas, A0, HASH_BUKTI)
+    log = tx["logs"][0] if tx and tx["logs"] else {}
+    cek("amil baru melepas karantina A0 + hisab KarantinaDilepas 3 topic",
+        tx is not None and tx["status"] == "0x1"
+        and len(tx["logs"]) == 1 and len(log.get("topics", [])) == 3
+        and log["topics"][0].startswith("0xa933846a"))
+    cek("hisab pelepasan: terindeks amil A3 + pemilik A0, "
+        "data 0.5 ETH + hash bukti",
+        log["topics"][1].lower().endswith(A3[2:].lower())
         and log["topics"][2].lower().endswith(A0[2:].lower())
-        and int(log["data"], 16) == ETH // 2)
+        and int(log["data"][2:66], 16) == ETH // 2
+        and int(log["data"][66:], 16) == int(HASH_BUKTI, 16))
     cek("karantina A0 = 0 sesudah dilepas",
         panggil(A0, alamat, "karantina_saya()(uint256)") == 0)
     cek("saldo bersih A0 = 1.1 ETH (0.6 + 0.5 dilepas)",
         panggil(A0, alamat, "saldo_saya()(uint256)") == ETH * 11 // 10)
-    cek("ditolak: amil melepas lagi karantina yang sudah kosong",
-        kirim(K2, alamat, "lepas_karantina(address)", A0) is None)
+    cek("ditolak: amil baru melepas lagi karantina yang sudah kosong",
+        kirim(K3, alamat, lepas, A0, HASH_BUKTI) is None)
     saldo_kontrak = int(cast_jalankan(["balance", alamat]).stdout.strip())
     cek("saldo kontrak tetap 1.1 ETH (pelepasan hanya pindah catatan)",
         saldo_kontrak == ETH * 11 // 10, str(saldo_kontrak))

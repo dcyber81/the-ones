@@ -1,0 +1,21 @@
+BISMILLAH
+NIAT menyapa dengan baik
+AMANAH nama
+PUSH_TEKS Miftah
+STORE nama
+LOAD nama
+TABAYYUN
+JZ selain_1
+PUSH_TEKS Assalamualaikum, 
+LOAD nama
+ADD
+UCAP_N 1
+JMP akhir_jika_2
+selain_1:
+PUSH_TEKS Assalamualaikum
+UCAP_N 1
+akhir_jika_2:
+PUSH_TEKS sapa selesai
+HISAB
+__akhir_program:
+HALT
