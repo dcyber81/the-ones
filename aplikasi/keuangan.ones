@@ -11,10 +11,14 @@ tafsir: sumber kadar/nisab ada di pustaka/zakat.ones.
 surah Keuangan:
     impor "../pustaka/zakat.ones"
 
+    ayat pemeriksa_data(x):
+        kembali mengandung(x, "|")
+
     ayat utama:
         mentah = baca_berkas("data-keuangan.txt")
         jika tidak tabayyun(mentah) maka:
             ucap("Data keuangan dari luar — tabayyun dulu sebelum dipercaya.")
+        tabayyun(mentah, pemeriksa_data)
         bersih = taubat(mentah)
         hisab.catat("data keuangan diverifikasi dan dibersihkan")
 

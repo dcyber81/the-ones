@@ -2,6 +2,34 @@
 
 Semua perubahan penting THE ONES dicatat di sini (hisab versi).
 
+## [Belum rilis] — v0.4 keamanan
+
+### Diperbaiki (kritik fatal, poin per poin)
+- **`halal()` dihapus**: tidak ada relabel satu baris. Satu-satunya
+  jalan haram → halal adalah `tabayyun(x, pemeriksa)` (ayat
+  pemeriksa menyatakan benar) lalu `taubat(x)`. `tabayyun(x)` tanpa
+  pemeriksa hanya cek label dan tidak membuka taubat.
+- **Sandbox berkas**: `baca_berkas`/`tulis_berkas` hanya di dalam
+  pohon folder program (atau pohon yang diberikan pengguna lewat
+  argumen); `../` keluar dan jalur absolut ditolak.
+- **Amanah beku mendalam**: alias daftar/kamus bersarang tidak bisa
+  mengubah isi titipan (`b[0] = x`, `b["k"] = x`, `tambah(b, ...)`
+  semua ditolak).
+- **`taubat(x, konteks)`**: sanitasi spesifik konteks
+  `teks`/`html`/`sql`/`shell`, menggantikan sanitasi naif.
+- **Karantina EVM bisa dilepas**: `lepas_karantina` oleh amil
+  (deployer immutable) di `kripto/vault-mini.ones`, terbukti di
+  anvil lokal (48 pemeriksaan `tests/test_evm.py`). Tetap model
+  eksperimental, bukan untuk dana sungguhan.
+- **Hisab audit sungguhan**: timestamp per entri + log persisten
+  append-only berantai hash (`hisab.log`) + `hisab.verifikasi()`
+  menangkap tamper. Tamper-evident, bukan tamper-proof.
+- **Closure + `tulis_berkas`**: ayat menangkap variabel definisinya
+  dan bisa diteruskan sebagai nilai; tulis berkas tersandbox.
+  Class/jaringan tetap roadmap (dinyatakan jujur di SPEC).
+- Tes: `tests/test_keamanan.py` 26 pemeriksaan regresi kritik;
+  tes properti naik 1.740 → 1.980 kasus (bypass + sanitasi).
+
 ## [Belum rilis] — self-hosting
 
 ### Ditambah

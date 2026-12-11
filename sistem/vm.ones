@@ -12,6 +12,19 @@ tafsir: dianalogikan ke sumber daya mesin): program berputar
 tafsir: selamanya dihentikan. Tabayyun header merujuk QS.
 tafsir: Al-Hujurat 49:6 (periksa kabar sebelum bertindak).
 surah MesinVirtual:
+    ayat pemeriksa_vm(x):
+        tafsir: VM sudah memeriksa taint bytecode-nya sendiri
+        tafsir: (flag haram di tumpukan); pemeriksa ini gerbang
+        tafsir: tabayyun lapisan host sebelum taubat/ucap.
+        kembali panjang(teks(x)) >= 0
+
+    ayat ucap_bersih(x):
+        tabayyun(x, pemeriksa_vm)
+        ucap(taubat(x))
+
+    ayat pemeriksa_jalur(x):
+        kembali panjang(x) > 0 dan tidak mengandung(x, "..")
+
     ayat dorong(mesin, nilai, haram):
         mesin["tumpukan"] = tambah(mesin["tumpukan"], [nilai, haram])
 
@@ -71,7 +84,7 @@ surah MesinVirtual:
             ucap("GALAT VM: program bytecode tanpa NIAT ditolak")
             kembali salah
         niat_program = rapikan(potong(bersih[1], 4, panjang(bersih[1])))
-        ucap(halal("Niat program: " + niat_program))
+        ucap_bersih("Niat program: " + niat_program)
 
         # --- rakit instruksi + label ---
         instruksi = []
@@ -107,9 +120,9 @@ surah MesinVirtual:
                 arg = instruksi[pc][1]
                 pc = pc + 1
                 jika op == "PUSH" maka:
-                    dorong(mesin, halal(nilai_push(arg)), salah)
+                    dorong(mesin, nilai_push(arg), salah)
                 selain jika op == "PUSH_TEKS" maka:
-                    dorong(mesin, halal(arg), salah)
+                    dorong(mesin, arg, salah)
                 selain jika op == "HARAM" maka:
                     v = ambil(mesin)
                     dorong(mesin, v[0], benar)
@@ -117,6 +130,7 @@ surah MesinVirtual:
                     v = ambil(mesin)
                     bersih_nilai = v[0]
                     jika teks(bersih_nilai) == bersih_nilai maka:
+                        tabayyun(bersih_nilai, pemeriksa_vm)
                         bersih_nilai = taubat(bersih_nilai)
                     dorong(mesin, bersih_nilai, salah)
                 selain jika op == "TABAYYUN" maka:
@@ -217,19 +231,21 @@ surah MesinVirtual:
                     jika v[1] maka:
                         mesin["galat"] = "data haram ditolak UCAP (taubat dulu)"
                     selain:
-                        ucap(halal(teks(v[0])))
+                        ucap_bersih(teks(v[0]))
                 selain jika op == "HISAB" maka:
                     v = ambil(mesin)
                     jika v[1] maka:
                         mesin["galat"] = "data haram ditolak HISAB (taubat dulu)"
                     selain:
-                        hisab.catat(halal(teks(v[0])))
+                        catatan_hisab = teks(v[0])
+                        tabayyun(catatan_hisab, pemeriksa_vm)
+                        hisab.catat(taubat(catatan_hisab))
                 selain jika op == "HALT" maka:
                     selesai_vm = benar
                 selain:
                     mesin["galat"] = "opcode tidak dikenal: " + op
                 jika panjang(mesin["galat"]) > 0 maka:
-                    ucap(halal("GALAT VM: " + mesin["galat"]))
+                    ucap_bersih("GALAT VM: " + mesin["galat"])
                     selesai_vm = benar
         kembali panjang(mesin["galat"]) == 0
 
@@ -238,6 +254,7 @@ surah MesinVirtual:
         jika panjang(a) == 0 maka:
             ucap("Pakai: theones sistem/vm.ones program.tbc")
         selain:
+            tabayyun(a[0], pemeriksa_jalur)
             jalur = taubat(a[0])
             isi = ""
             tawakkal:

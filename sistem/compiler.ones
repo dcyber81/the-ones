@@ -12,6 +12,14 @@ tafsir: murni, dan bagian HISAB di stdout akan merusak .tbc.
 tafsir: Disiplinnya tetap bismillah + niat di kepala program,
 tafsir: dan program hasil kompilasi wajib membawa NIAT + HISAB.
 surah Compiler:
+    ayat pemeriksa_compiler(x):
+        tafsir: Baris bytecode hasil compiler sendiri; gerbang
+        tafsir: tabayyun lapisan host sebelum dicetak.
+        kembali panjang(teks(x)) >= 0
+
+    ayat pemeriksa_jalur(x):
+        kembali panjang(x) > 0 dan tidak mengandung(x, "..")
+
     ayat pancar(state, baris):
         state["keluar"] = tambah(state["keluar"], baris)
 
@@ -289,6 +297,7 @@ surah Compiler:
         jika panjang(a) == 0 maka:
             ucap("Pakai: theones sistem/compiler.ones program.ones > program.tbc")
         selain:
+            tabayyun(a[0], pemeriksa_jalur)
             jalur = taubat(a[0])
             isi = ""
             tawakkal:
@@ -298,8 +307,11 @@ surah Compiler:
             state = {"baris": pisah(isi, "\n"), "pos_baris": 0, "keluar": [], "token": [], "pos": 0, "hitung_label": 0, "loop": [], "galat": ""}
             parse_blok(state, 0 - 1)
             jika panjang(state["galat"]) > 0 maka:
-                ucap(taubat("GALAT KOMPILER: " + state["galat"]))
+                pesan_galat = "GALAT KOMPILER: " + state["galat"]
+                tabayyun(pesan_galat, pemeriksa_compiler)
+                ucap(taubat(pesan_galat))
             selain:
                 pancar(state, "HALT")
                 untuk setiap b dalam state["keluar"]:
-                    ucap(halal(b))
+                    tabayyun(b, pemeriksa_compiler)
+                    ucap(taubat(b))

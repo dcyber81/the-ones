@@ -6,13 +6,18 @@ tafsir: Al-Hujurat ayat 6 mengajarkan tabayyun: periksa dulu.
 tafsir: Di THE ONES, data dari luar berstatus haram dan tidak
 tafsir: boleh diucapkan sebelum dibersihkan dengan taubat().
 surah BelajarTiga:
+    ayat pemeriksa_isi(x):
+        tafsir: Pemeriksa tabayyun: isi ada dan tidak kosong.
+        kembali panjang(teks(x)) > 0
+
     ayat utama:
         kabar = haram("Katanya besok libur <belum tentu benar>")
         jika tabayyun(kabar) maka:
             ucap(kabar)
         selain:
             ucap("Kabar belum terverifikasi, jangan disebar dulu.")
-        bersih = taubat(kabar)
+        tabayyun(kabar, pemeriksa_isi)
+        bersih = taubat(kabar, "html")
         amanah catatan: halal = bersih
         ucap("Setelah diperiksa dan dibersihkan: " + catatan)
 

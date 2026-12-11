@@ -52,7 +52,10 @@ surah AuditMinerva:
             ucap(laporan_mentah)
         selain:
             ucap("Klaim luar belum terverifikasi — tidak dipercaya, tidak disebar.")
-        bersih = taubat(laporan_mentah)
+        ayat pemeriksa_klaim(x):
+            kembali panjang(teks(x)) > 0
+        tabayyun(laporan_mentah, pemeriksa_klaim)
+        bersih = taubat(laporan_mentah, "html")
         amanah catatan: halal = bersih
         ucap("Setelah taubat, boleh dicatat: " + catatan)
         hisab.catat("klaim luar diverifikasi dan dibersihkan sebelum dicatat")

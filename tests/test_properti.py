@@ -114,9 +114,15 @@ for i in range(200):
              and rahasia.lower() not in keluar.lower().replace(
                  "data haram", ""),
              f"bentuk={bentuk!r} keluar={keluar!r}")
-    # Jalan yang sah: taubat dulu, baru boleh diucapkan.
-    sukses, keluar, _ = jalankan(program(
-        [f'ucap(taubat(haram("{rahasia}")))']))
+    # Jalan yang sah: tabayyun dengan pemeriksa, lalu taubat.
+    sukses, keluar, _ = jalankan(
+        'bismillah\nniat: "uji properti"\nsurah Uji:\n'
+        '    ayat pemeriksa(x):\n'
+        '        kembali panjang(teks(x)) > 0\n'
+        '    ayat utama:\n'
+        f'        data = haram("{rahasia}")\n'
+        '        tabayyun(data, pemeriksa)\n'
+        '        ucap(taubat(data))\n')
     tegaskan("taubat tidak membuka jalan sah",
              sukses and rahasia in keluar, keluar)
 
@@ -283,6 +289,54 @@ for i in range(200):
     tegaskan("pecahan tidak eksak", ok,
              f"a={a}/{b} c={c}/{d} harta={harta} keluar={keluar!r} "
              f"galat={galat!r}")
+
+# ---------------------------------------------------------------------------
+print("== 8. Jalan pintas bypass selalu ditolak ==")
+for i in range(120):
+    rahasia = "BYPASS" + teks_acak(8).upper()
+    cara = acak.choice([
+        f'ucap(halal(haram("{rahasia}")))',
+        f'ucap(taubat(haram("{rahasia}")))',
+        f'data = haram("{rahasia}")\n        tabayyun(data)\n'
+        '        ucap(taubat(data))',
+        f'data = haram("{rahasia}")\n        ucap(taubat(data, "sql"))',
+        f'amanah titipan = [{acak.randint(1, 99)}]\n'
+        '        alias = titipan\n        alias[0] = 0',
+        f'amanah titipan = {{"k": [{acak.randint(1, 99)}]}}\n'
+        '        alias = titipan["k"]\n        alias[0] = 0',
+        'amanah titipan = [1]\n        alias = titipan\n'
+        '        ucap(tambah(alias, 2))',
+        'ucap(baca_berkas("../rahasia.txt"))',
+        'ucap(baca_berkas("/etc/passwd"))',
+    ])
+    sukses, keluar, galat = jalankan(program(cara.split("\n")),
+                                     direktori=ROOT / "examples")
+    tegaskan("bypass lolos", not sukses and rahasia not in keluar,
+             f"cara={cara!r} keluar={keluar!r} galat={galat!r}")
+    # Sanitasi per konteks menetralkan payload.
+    payload = acak.choice(["'; DROP TABLE t; --", "$(rm -rf /)",
+                           "<script>alert(1)</script>", "a'b;c"])
+    sumber = (
+        'bismillah\nniat: "uji sanitasi"\nsurah Uji:\n'
+        '    ayat pemeriksa(x):\n'
+        '        kembali panjang(teks(x)) > 0\n'
+        '    ayat utama:\n'
+        f'        data = haram({payload!r})\n'
+        '        tabayyun(data, pemeriksa)\n'
+        '        ucap(taubat(data, "sql"))\n'
+        '        ucap(taubat(data, "shell"))\n'
+        '        ucap(taubat(data, "html"))\n')
+    # repr Python memakai kutip tunggal; lexer menerima keduanya,
+    # tetapi payload berkutip tunggal perlu escape: pakai json.
+    import json as _json
+    sumber = sumber.replace(repr(payload), _json.dumps(payload))
+    sukses, keluar, galat = jalankan(sumber)
+    baris = keluar.splitlines()
+    ok = sukses and len(baris) == 3 and ";" not in baris[0] \
+        and "--" not in baris[0] and baris[1].startswith("'") \
+        and baris[1].endswith("'") and "<script>" not in baris[2]
+    tegaskan("sanitasi konteks gagal", ok,
+             f"payload={payload!r} keluar={keluar!r} galat={galat!r}")
 
 # ---------------------------------------------------------------------------
 print(f"\nSeed {SEED}: {kasus} kasus properti, "

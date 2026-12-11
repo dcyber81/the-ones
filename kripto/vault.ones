@@ -69,12 +69,16 @@ surah VaultAmanah:
                  + " tidak bisa disentuh.")
         hisab.catat("penarikan karantina " + nama + " ditolak")
 
+    ayat pemeriksa_jumlah(x):
+        kembali x > 0
+
     ayat verifikasi_karantina(vault, karantina, nama):
         jika tabayyun(karantina[nama]) maka:
             ucap("Karantina " + nama + " lolos tabayyun langsung.")
         selain:
             ucap("Tabayyun karantina " + nama
                  + ": sumber diperiksa, bukti kepemilikan cocok.")
+        tabayyun(karantina[nama], pemeriksa_jumlah)
         bersih = taubat(karantina[nama])
         karantina[nama] = 0
         akun = vault["akun"]

@@ -79,7 +79,10 @@ jika tabayyun(kabar) maka:
     ucap(kabar)
 selain:
     ucap("Kabar belum terverifikasi, jangan disebar dulu.")
-bersih = taubat(kabar)
+ayat pemeriksa(x):
+    kembali panjang(teks(x)) > 0
+tabayyun(kabar, pemeriksa)
+bersih = taubat(kabar, "html")
 ucap(bersih)
 ```
 
@@ -87,9 +90,13 @@ ucap(bersih)
   **`haram`** = belum terverifikasi.
 - Data haram **tidak boleh** di-`ucap`, masuk `amanah: halal`, atau
   dicatat di `hisab`. Program akan menolak.
-- **`tabayyun(x)`** memeriksa: hasilnya `benar` bila data bersih,
-  `salah` bila masih haram.
-- **`taubat(x)`** membersihkan data haram menjadi halal.
+- **`tabayyun(x)`** memeriksa label: `benar` bila data bersih,
+  `salah` bila masih haram. Ini saja tidak cukup untuk membersihkan.
+- **`tabayyun(x, pemeriksa)`** memeriksa sungguhan: ayat pemeriksa
+  menyatakan data boleh dipercaya.
+- **`taubat(x, konteks)`** membersihkan data yang sudah terverifikasi
+  menjadi halal, sesuai konteksnya (`"html"`, `"sql"`, `"shell"`,
+  `"teks"`). Tidak ada jalan pintas relabel.
 
 Jalankan: `examples/belajar-03.ones`. Di sana juga ada `tambah()`
 (menambah isi daftar) dan `gabung()` (menyambung daftar jadi teks).
@@ -188,7 +195,10 @@ surah Latihan:
         jika tabayyun(kabar) maka:
             ucap(kabar)
         selain:
-            ucap(taubat(kabar))
+            ayat pemeriksa(x):
+                kembali panjang(teks(x)) > 0
+            tabayyun(kabar, pemeriksa)
+            ucap(taubat(kabar, "html"))
 ```
 
 ## Selanjutnya

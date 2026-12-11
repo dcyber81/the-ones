@@ -48,7 +48,7 @@ Empat tiang metode mereka, dan wujudnya di bahasa ini:
 2. **Eksperimen sebagai pembuktian (i'tibar).** Ibn al-Haytham
    merancang percobaan untuk menguji hipotesis, bukan hanya
    mengamati. → Di THE ONES: `bash bukti.sh` dan tes properti
-   1.740 kasus acak ber-seed; klaim harus bisa dijalankan ulang
+   1.980 kasus acak ber-seed; klaim harus bisa dijalankan ulang
    siapa pun, dan pembuktian yang menemukan celah dicatat terbuka
    di `docs/bukti.md`.
 3. **Verifikasi riwayat (sanad).** Ilmu hadis memeriksa perawi:

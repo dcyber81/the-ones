@@ -15,7 +15,7 @@ program kontrak `.ones` langsung menjadi bytecode EVM:
 
 ```
 python3 theones.py kripto/evm/compiler-evm.ones kripto/vault-mini.ones
-# -> 0x6101dd600e600039... (491 byte: 14 byte init + 477 byte runtime)
+# -> 0x3360025561035b6012... (877 byte: 18 byte init + 859 byte runtime)
 ```
 
 Tidak ada Solidity di jalur ini. Selector fungsi dan topic event
@@ -31,6 +31,9 @@ Subset kontrak EVM dalam sintaks THE ONES:
 |---|---|
 | `bismillah` + `niat: "..."` | wajib; tanpa itu compiler menolak |
 | `amanah saldo_bersih: peta` | penyimpanan mapping alamat → angka (slot storage) |
+| `amanah amil: alamat` | skalar alamat immutable: init code menyimpan `CALLER` pen-deploy ke slotnya (`CALLER PUSH1 slot SSTORE`), jadi **pen-deploy adalah amil**; tidak ada pernyataan subset yang bisa mengubahnya |
+| `jika pengirim != amil maka: gagal` | penjaga hanya-amil: `SLOAD` amil, `CALLER`, `EQ`/`ISZERO` → `REVERT` |
+| `saldo_bersih[pemilik] = saldo_bersih[pemilik] + saldo_karantina[pemilik]` | ekspresi peta sebagai nilai: pindah catatan antar-peta (tanpa ETH bergerak) |
 | `ayat setor_bersih():` | fungsi publik; selector dari nama + tipe parameter |
 | `pengirim` / `nilai` | `CALLER` / `CALLVALUE` |
 | `saldo_bersih[pengirim] = saldo_bersih[pengirim] + nilai` | `SLOAD`/`ADD`/`SSTORE` di kunci `keccak256(pengirim ++ slot)` |
@@ -47,6 +50,13 @@ Aturan amanah yang ditegakkan bytecode hasil kompilasi:
   bukan janji.
 - Dana asing masuk karantina terpisah (`saldo_karantina`), tidak
   bercampur saldo bersih.
+- Karantina tidak terkunci selamanya: sesudah tabayyun di luar
+  rantai, **hanya amil** (pen-deploy, immutable) yang bisa
+  `lepas_karantina(pemilik)` — melepas **seluruh** karantina
+  pemilik itu ke saldo bersih **pemiliknya**, bukan ke amil,
+  dengan event `KarantinaDilepas(amil, pemilik, jumlah)`.
+  Karantina kosong ditolak; pemilik lalu menarik sendiri lewat
+  `tarik`. Amil tidak punya jalan mengambil dana siapa pun.
 - ETH yang masuk tanpa catatan (tanpa selector, termasuk transfer
   polos) ditolak `REVERT`: hisab tidak boleh ada yang lolos.
 - Fungsi tidak terbayar menolak ETH terlampir; fungsi terbayar
@@ -55,12 +65,15 @@ Aturan amanah yang ditegakkan bytecode hasil kompilasi:
 
 ## Bukti: deploy + skenario di anvil lokal
 
-`python3 tests/test_evm.py` — **30 pemeriksaan lolos** (semua lokal,
+`python3 tests/test_evm.py` — **48 pemeriksaan lolos** (semua lokal,
 rantai publik tidak disentuh):
 
-- Kompilasi menghasilkan 491 byte (runtime 477 byte); kelima selector
-  dan ketiga topic hisab cocok dengan perhitungan Keccak independen.
-- Deploy ke anvil lokal berhasil (gas deploy 155.736).
+- Kompilasi menghasilkan 877 byte (init 18 byte + runtime 859 byte);
+  ketujuh selector dan keempat topic hisab cocok dengan perhitungan
+  Keccak independen.
+- Deploy dari akun ketiga (amil, terpisah dari pemilik dan penyetor
+  asing) ke anvil lokal berhasil; `amil_saya()` mengembalikan
+  alamat pen-deploy itu.
 - `setor_bersih` 1 ETH → saldo 1 ETH, event `SetorBersih` tercatat.
 - `setor_asing` 0,5 ETH dari akun lain → karantina 0,5 ETH, saldo
   bersih tidak berubah, event 3 topic.
@@ -68,24 +81,44 @@ rantai publik tidak disentuh):
 - Ditolak (revert): tarik oleh bukan pemilik/saldo nol, tarik
   melebihi saldo, tarik nol, setor tanpa nilai, ETH polos tanpa
   catatan, selector asing, tarik sambil melampirkan ETH.
-- Saldo kontrak akhir tepat 1,1 ETH (0,6 bersih + 0,5 karantina).
+- Pelepasan karantina: penyetor asing dan pemilik sendiri (bukan
+  amil) ditolak melepas; amil melepas karantina kosong ditolak;
+  lepas sambil melampirkan ETH ditolak. Amil melepas 0,5 ETH
+  karantina pemilik → event `KarantinaDilepas` (terindeks amil +
+  pemilik, data 0,5 ETH), karantina 0, saldo bersih tepat
+  1,1 ETH, saldo kontrak tetap 1,1 ETH (hanya pindah catatan),
+  pelepasan kedua ditolak, pemilik menarik penuh 1,1 ETH dan
+  saldo kontrak akhir tepat 0.
 - Program sumber tanpa `bismillah` ditolak compiler.
 
 ## Batas jujur subset ini
 
-- **Subset kecil, disengaja.** Hanya: deklarasi `amanah ...: peta`,
-  ayat dengan parameter `alamat`/`angka`, penugasan peta
-  `+ nilai` / `- parameter`, penjaga `jika ... maka: gagal`
-  (bentuk `x == 0` dan `x > peta[pengirim]`), `kirim(pengirim, x)`,
-  `hisab Nama(...)`, dan `kembali peta[pengirim]`. Di luar itu
-  compiler menolak dengan galat yang jelas — bukan diam-diam salah.
+- **Subset kecil, disengaja.** Hanya: deklarasi `amanah ...: peta`
+  dan `amanah ...: alamat` (skalar immutable = pen-deploy), ayat
+  dengan parameter `alamat`/`angka`, penugasan peta
+  `+ nilai` / `± parameter` / `± peta[kunci]`, penjaga
+  `jika ... maka: gagal` (bentuk `x == 0` termasuk
+  `peta[kunci] == 0`, `x > peta[pengirim]`, dan
+  `pengirim != amil`), `kirim(pengirim, x)`, `hisab Nama(...)`
+  (argumen boleh ekspresi peta), dan `kembali peta[pengirim]` /
+  `kembali amil`. Di luar itu compiler menolak dengan galat yang
+  jelas — bukan diam-diam salah. Tanpa variabel lokal, codegen-nya
+  boros (runtime 859 byte) tapi langsung.
+- Amil = pen-deploy dan tidak bisa diganti: deploy dari alamat
+  amil yang memang dipercaya, karena tidak ada rotasi/pemulihan
+  amil, tidak ada argumen constructor untuk amil terpisah, dan
+  pelepasan selalu seluruh karantina sekaligus tanpa hash bukti
+  (jembatan Solidity `lepasKarantina` punya hash bukti; mini ini
+  belum). Kepercayaan pada amil untuk tabayyun di luar rantai
+  tetap ada — yang dibatasi bytecode hanyalah tujuannya: dana
+  hanya bisa pindah ke saldo bersih pemiliknya.
 - Belum ada: zakat/waris on-chain (masih di model `vault.ones` dan
   jembatan/referensi Solidity; kadar/nisabnya dari hadits dan
   cakupannya sederhana — bukan fatwa, lihat `docs/hadits.md`),
-  pelepasan karantina oleh amil, ERC-20, string/
+  ERC-20, string/
   bytes dinamis, loop, dan pemanggilan antar-kontrak selain `kirim`.
 - Compiler berjalan di atas runtime bootstrap THE ONES dan lambat
-  (~13 detik untuk vault-mini, hampir semuanya Keccak dalam bahasa
+  (~20 detik untuk vault-mini, hampir semuanya Keccak dalam bahasa
   tanpa operator bit). Bytecode-nya sendiri kecil dan langsung.
 - **Belum diaudit, tidak di-deploy ke rantai mana pun, jangan dipakai
   untuk dana sungguhan.** Bukti di sini anvil lokal saja.

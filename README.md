@@ -1,6 +1,6 @@
 # THE ONES — Bahasa Pemrograman Al-Qur'an
 
-![versi](https://img.shields.io/badge/versi-0.2.0-green)
+![versi](https://img.shields.io/badge/versi-0.4.0-green)
 ![lisensi](https://img.shields.io/badge/lisensi-MIT-blue)
 ![python](https://img.shields.io/badge/python-3%20stdlib-yellow)
 ![tes](https://img.shields.io/badge/tes-run__tests.py-brightgreen)
@@ -16,11 +16,16 @@ bahasanya sendiri lahir dari konsep Qur'ani:
 
 - **Program tanpa `niat` tidak boleh berjalan.** Niat dinyatakan sebelum amal.
 - **Setiap program dibuka `bismillah`.**
-- **`tabayyun()` adalah fungsi bawaan** — verifikasi sebelum percaya (Al-Hujurat: 6).
+- **`tabayyun(x, pemeriksa)` adalah fungsi bawaan** — verifikasi sebelum
+  percaya (Al-Hujurat: 6), dengan ayat pemeriksa yang menyatakan benar.
 - **Data berstatus `halal`/`haram`.** Data belum terverifikasi tidak bisa
-  mengalir ke layar, titipan, atau catatan sebelum dibersihkan `taubat()`.
-- **`amanah` tidak boleh diubah** — titipan dijaga oleh bahasa (An-Nisa: 58).
-- **`hisab.catat()`** — semua tercatat dan dicetak sebagai jejak audit di akhir.
+  mengalir ke layar, titipan, berkas, atau catatan. Tidak ada relabel
+  satu baris (`halal()` dihapus): satu-satunya jalan adalah
+  `tabayyun(x, pemeriksa)` lalu `taubat(x, konteks)`.
+- **`amanah` beku mendalam** — titipan tidak bisa diubah, termasuk
+  lewat alias (An-Nisa: 58).
+- **`hisab.catat()`** — catatan audit bertimestamp, persisten, dan
+  berantai hash; `hisab.verifikasi()` menangkap tamper.
 - **`tawakkal`** — penanganan galat: ikhtiar dulu, lalu serahkan dengan anggun.
 
 Namanya dari Al-Ikhlas: *"Qul huwallahu ahad"* — Katakanlah: Dialah Allah
@@ -47,7 +52,7 @@ python3 theones.py selfhost/theones.ones examples/sapa.ones
 ```
 Assalamualaikum, Miftah
 === HISAB ===
-1. sapa selesai
+1. sapa selesai [2026-12-11T12:00:00+07:00 #a1b2c3d4e5f6]
 ```
 
 ## Contoh
@@ -76,7 +81,7 @@ Ibu (1/6): Rp20000000
 Anak laki-laki (sisa): Rp85000000
 Timbangan lurus: total bagian sama dengan harta.
 === HISAB ===
-1. pembagian waris selesai dan terverifikasi
+1. pembagian waris selesai dan terverifikasi [2026-12-11T12:00:00+07:00 #a1b2c3d4e5f6]
 ```
 
 Data dari luar berstatus haram sampai diverifikasi dan dibersihkan
@@ -125,7 +130,7 @@ docs/kripto.md      prinsip THE ONES di sistem kripto
 docs/kripto-evm.md  THE ONES -> bytecode EVM langsung, tanpa jembatan Solidity
 bukti.sh            bukti yang bisa dijalankan: invarian + self-host berlapis dua
 tests/run_tests.py  suite penuh: contoh, galat, self-host, properti (109 pemeriksaan)
-tests/test_properti.py  1.740 kasus acak ber-seed, invarian prinsip ditegakkan
+tests/test_properti.py  1.980 kasus acak ber-seed, invarian prinsip ditegakkan
 CHANGELOG.md        hisab versi
 ```
 
@@ -136,7 +141,7 @@ Jalankan tes:
 
 ```bash
 python3 tests/run_tests.py
-bash bukti.sh   # bukti: 1.740 kasus invarian + THE ONES di atas THE ONES
+bash bukti.sh   # bukti: 1.980 kasus invarian + THE ONES di atas THE ONES
 ```
 
 ## Prinsip inti → aturan bahasa

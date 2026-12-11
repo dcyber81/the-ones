@@ -39,7 +39,7 @@ di C dan Rust di OCaml), bukan bahasanya. Bahasanya didefinisikan oleh
 ## b. Prinsip ditegakkan mesin, bukan slogan
 
 Tes properti (`tests/test_properti.py`) membangkitkan program dan masukan
-acak lalu menegakkan invariannya. Hasil: **1.740 kasus, 1.740 invarian
+acak lalu menegakkan invariannya. Hasil: **1.980 kasus, 1.980 invarian
 bertahan, 0 gagal.**
 
 | Prinsip | Invarian yang ditegaskan | Kasus |
@@ -126,7 +126,7 @@ Timbangan lurus juga soal diri sendiri. Yang **belum** terbukti:
   sederhana belum diimplementasikan (lihat butir c).
 - **Skala.** Belum ada program besar, pustaka luas, atau pengguna di luar
   kami. Yang terbukti adalah fondasinya: bahasa berdiri sendiri, prinsipnya
-  ditegakkan mesin di 1.740 kasus acak, matematikanya eksak, dan metodenya
+  ditegakkan mesin di 1.980 kasus acak, matematikanya eksak, dan metodenya
   menghasilkan temuan nyata.
 
 Yang diyakini sempurna adalah sumbernya, bukan implementasi manusia

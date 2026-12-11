@@ -36,7 +36,7 @@ surah TheOnes:
     amanah DIGIT = "0123456789"
     amanah HURUF = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
     amanah OPERATOR_TUNGGAL = "+-*/%<>=(),:[].{}"
-    amanah BUILTIN_TEKS = " ucap tabayyun taubat halal haram panjang teks angka masukan baca_berkas argumen tambah potong pisah gabung huruf_besar huruf_kecil rapikan ganti mengandung kunci ada_kunci pecahan desimal pembilang penyebut hari_ini nama_hari format_tanggal "
+    amanah BUILTIN_TEKS = " ucap tabayyun taubat haram panjang teks angka masukan baca_berkas tulis_berkas argumen tambah potong pisah gabung huruf_besar huruf_kecil rapikan ganti mengandung kunci ada_kunci pecahan desimal pembilang penyebut hari_ini nama_hari format_tanggal "
 
     tafsir: ---------- nilai target: [jenis, isi, haram] ----------
     ayat nilai_baru(jenis, isi, status_haram):
@@ -57,6 +57,12 @@ surah TheOnes:
     ayat dengan_haram(v, status_haram):
         kembali [v[0], v[1], status_haram]
 
+    ayat pemeriksa_host(x):
+        tafsir: Gerbang tabayyun lapisan host: interpreter ini sudah
+        tafsir: melacak taint program target sendiri lewat bungkus
+        tafsir: nilai; pemeriksa ini menyatakan keputusan itu.
+        kembali panjang(teks(x)) >= 0
+
     ayat polos(x):
         tafsir: Tanggalkan status haram LAPISAN RUNTIME yang sedang
         tafsir: menjalankan interpreter ini. Status halal/haram program
@@ -64,7 +70,8 @@ surah TheOnes:
         tafsir: haram]; tanpa ini, taint runtime bocor ke dalam isi
         tafsir: bungkus dan interpreter menolak ucap()-nya sendiri
         tafsir: saat ia menjalankan dirinya (self-hosting berlapis).
-        kembali halal(x)
+        tabayyun(x, pemeriksa_host)
+        kembali taubat(x)
 
     ayat format_nilai(v):
         jika v[0] == "benar" maka:
@@ -995,7 +1002,7 @@ surah TheOnes:
 
     tafsir: ---------- lingkungan variabel ----------
     tafsir: Lingkungan adalah daftar entri [nama, nilai, amanah].
-    tafsir: Keadaan mesin: [global, hisab, daftar_ayat, argumen, diimpor, direktori].
+    tafsir: Keadaan mesin: [global, hisab, daftar_ayat, argumen, diimpor, direktori, terverifikasi].
     ayat env_cari(env, nama):
         ulangi entri dalam env:
             jika entri[0] == nama maka:
@@ -1027,7 +1034,7 @@ surah TheOnes:
                 kembali [lokal, keadaan, "'" + nama + "' sudah dideklarasikan"]
         jika tingkat_global maka:
             global_baru = tambah(env_tanpa(global_env, nama), [nama, nilai, sebagai_amanah])
-            kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5]], ""]
+            kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6]], ""]
         lokal_baru = tambah(env_tanpa(lokal, nama), [nama, nilai, sebagai_amanah])
         kembali [lokal_baru, keadaan, ""]
 
@@ -1040,7 +1047,7 @@ surah TheOnes:
             kembali [lokal_baru, keadaan]
         ada_global = env_cari(keadaan[0], nama)
         global_baru = tambah(env_tanpa(keadaan[0], nama), [nama, nilai_baru, ada_global[2]])
-        kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5]]]
+        kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6]]]
 
     ayat cari_variabel(lokal, keadaan, nama):
         ada = env_cari(lokal, nama)
@@ -1302,6 +1309,8 @@ surah TheOnes:
         jika jenis == "nama" maka:
             ada = cari_variabel(lokal, keadaan, node[1])
             jika panjang(ada) == 0 maka:
+                jika panjang(cari_ayat(keadaan, node[1])) > 0 maka:
+                    kembali [["ayat", node[1], salah], keadaan, ""]
                 kembali eval_galat(keadaan, "Variabel '" + node[1] + "' belum dideklarasikan")
             kembali [ada[1], keadaan, ""]
         jika jenis == "tidak" maka:
@@ -1452,28 +1461,48 @@ surah TheOnes:
         kembali [dengan_haram(elemen, elemen[2] atau wadah[2] atau indeks[2]), ""]
 
     tafsir: ---------- fungsi bawaan target ----------
-    ayat bersihkan(v):
-        tafsir: taubat(): sanitasi rekursif, status jadi halal.
+    ayat sanitasi_teks(teks_awal, konteks):
+        hasil = teks_awal
+        jika konteks == "html" maka:
+            hasil = ganti(hasil, "&", "&amp;")
+            hasil = ganti(hasil, "<", "&lt;")
+            hasil = ganti(hasil, ">", "&gt;")
+            hasil = ganti(hasil, "\"", "&quot;")
+            hasil = ganti(hasil, "'", "&#x27;")
+            kembali hasil
+        jika konteks == "sql" maka:
+            hasil = ganti(hasil, "'", "''")
+            hasil = ganti(hasil, ";", "")
+            hasil = ganti(hasil, "--", "-")
+            kembali rapikan(hasil)
+        jika konteks == "shell" maka:
+            kembali "'" + ganti(hasil, "'", "'\\''") + "'"
+        kembali hasil
+
+    ayat bersihkan(v, konteks):
+        tafsir: taubat(): sanitasi rekursif per konteks, status halal.
         jika v[0] == "teks" maka:
-            hasil = ""
-            i = 0
-            ulangi selama i < panjang(v[1]):
-                c = v[1][i]
-                jika c != "<" dan c != ">" dan c != "\"" dan c != "'" dan c != "`" maka:
-                    hasil = hasil + c
-                i = i + 1
-            kembali ["teks", polos(rapikan(hasil)), salah]
+            kembali ["teks", polos(sanitasi_teks(v[1], konteks)), salah]
         jika v[0] == "daftar" maka:
             elemen = []
             ulangi e dalam v[1]:
-                elemen = tambah(elemen, bersihkan(e))
+                elemen = tambah(elemen, bersihkan(e, konteks))
             kembali ["daftar", elemen, salah]
         jika v[0] == "kamus" maka:
             pasangan = []
             ulangi p dalam v[1]:
-                pasangan = tambah(pasangan, [p[0], bersihkan(p[1])])
+                pasangan = tambah(pasangan, [p[0], bersihkan(p[1], konteks)])
             kembali ["kamus", pasangan, salah]
         kembali dengan_haram(v, salah)
+
+    ayat sidik_nilai(v):
+        kembali v[0] + "|" + format_nilai(v)
+
+    ayat sudah_terverifikasi(keadaan, v):
+        ulangi sidik dalam keadaan[6]:
+            jika sidik == sidik_nilai(v) maka:
+                kembali benar
+        kembali salah
 
     ayat tabayyun_nilai(v):
         jika v[2] maka:
@@ -1558,6 +1587,9 @@ surah TheOnes:
         jika fungsi_node[0] != "nama" maka:
             kembali eval_galat(keadaan, "Hanya ayat/fungsi bawaan yang bisa dipanggil")
         nama = fungsi_node[1]
+        ada_var = cari_variabel(lokal, keadaan, nama)
+        jika panjang(ada_var) > 0 dan ada_var[1][0] == "ayat" maka:
+            kembali panggil_ayat_target(ada_var[1][1], argumen, keadaan)
         jika adalah_builtin(nama) maka:
             kembali jalankan_builtin(nama, argumen, keadaan)
         jika panjang(cari_ayat(keadaan, nama)) > 0 maka:
@@ -1576,7 +1608,7 @@ surah TheOnes:
         jika argumen[0][2] maka:
             kembali eval_galat(keadaan, "Data haram tidak boleh masuk catatan hisab. Bersihkan dulu dengan taubat()")
         hisab_baru = tambah(keadaan[1], format_nilai(argumen[0]))
-        kembali [nilai_kosong(), [keadaan[0], hisab_baru, keadaan[2], keadaan[3], keadaan[4], keadaan[5]], ""]
+        kembali [nilai_kosong(), [keadaan[0], hisab_baru, keadaan[2], keadaan[3], keadaan[4], keadaan[5], keadaan[6]], ""]
 
     ayat jalankan_builtin(nama, argumen, keadaan):
         jika nama == "ucap" maka:
@@ -1588,20 +1620,47 @@ surah TheOnes:
             ucap(gabung(bagian, " "))
             kembali [nilai_kosong(), keadaan, ""]
         jika nama == "tabayyun" maka:
-            galat = butuh_argumen(nama, argumen, 1, keadaan)
-            jika galat != "" maka:
-                kembali eval_galat(keadaan, galat)
-            kembali [nilai_benar(tabayyun_nilai(argumen[0])), keadaan, ""]
+            jika panjang(argumen) == 1 maka:
+                kembali [nilai_benar(tabayyun_nilai(argumen[0])), keadaan, ""]
+            jika panjang(argumen) != 2 maka:
+                kembali eval_galat(keadaan, "tabayyun() membutuhkan 1 argumen, atau 2 dengan ayat pemeriksa")
+            jika argumen[1][0] != "ayat" maka:
+                kembali eval_galat(keadaan, "Argumen kedua tabayyun harus ayat pemeriksa")
+            hasil_periksa = panggil_ayat_target(argumen[1][1], [argumen[0]], keadaan)
+            keadaan = hasil_periksa[1]
+            jika hasil_periksa[2] != "" atau tidak kebenaran(hasil_periksa[0]) maka:
+                kembali [nilai_benar(salah), keadaan, ""]
+            terverifikasi_baru = tambah(keadaan[6], sidik_nilai(argumen[0]))
+            keadaan = [keadaan[0], keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5], terverifikasi_baru]
+            kembali [nilai_benar(benar), keadaan, ""]
         jika nama == "taubat" maka:
-            galat = butuh_argumen(nama, argumen, 1, keadaan)
-            jika galat != "" maka:
-                kembali eval_galat(keadaan, galat)
-            kembali [bersihkan(argumen[0]), keadaan, ""]
+            jika panjang(argumen) < 1 atau panjang(argumen) > 2 maka:
+                kembali eval_galat(keadaan, "taubat() membutuhkan 1 argumen, atau 2 dengan konteks")
+            konteks = "teks"
+            jika panjang(argumen) == 2 maka:
+                jika argumen[1][0] != "teks" atau tidak mengandung(["teks", "html", "sql", "shell"], argumen[1][1]) maka:
+                    kembali eval_galat(keadaan, "Konteks taubat harus teks/html/sql/shell")
+                konteks = argumen[1][1]
+            jika argumen[0][2] dan tidak sudah_terverifikasi(keadaan, argumen[0]) maka:
+                kembali eval_galat(keadaan, "Data haram belum terverifikasi: periksa dulu dengan tabayyun(x, pemeriksa)")
+            kembali [bersihkan(argumen[0], konteks), keadaan, ""]
         jika nama == "halal" maka:
-            galat = butuh_argumen(nama, argumen, 1, keadaan)
-            jika galat != "" maka:
-                kembali eval_galat(keadaan, galat)
-            kembali [dengan_haram(argumen[0], salah), keadaan, ""]
+            kembali eval_galat(keadaan, "halal() sudah dihapus: tabayyun(x, pemeriksa) lalu taubat(x)")
+        jika nama == "tulis_berkas" maka:
+            jika panjang(argumen) < 2 atau panjang(argumen) > 3 maka:
+                kembali eval_galat(keadaan, "tulis_berkas() membutuhkan jalur dan isi")
+            jika argumen[0][0] != "teks" maka:
+                kembali eval_galat(keadaan, "tulis_berkas() membutuhkan jalur teks")
+            jika argumen[1][2] maka:
+                kembali eval_galat(keadaan, "Data haram tidak boleh ditulis ke berkas")
+            berhasil_tulis = benar
+            tawakkal:
+                tulis_berkas(argumen[0][1], format_nilai(argumen[1]))
+            jika_gagal pesan_galat:
+                berhasil_tulis = salah
+            jika tidak berhasil_tulis maka:
+                kembali eval_galat(keadaan, "Tidak bisa menulis berkas " + argumen[0][1])
+            kembali [nilai_benar(benar), keadaan, ""]
         jika nama == "haram" maka:
             galat = butuh_argumen(nama, argumen, 1, keadaan)
             jika galat != "" maka:
@@ -1888,7 +1947,8 @@ surah TheOnes:
                     ketemu = benar
         jika tidak ketemu maka:
             kembali hasil_galat(lokal, keadaan, "Tidak bisa mengimpor " + jalur)
-        hasil_lex = lex(halal(sumber_haram))
+        tabayyun(sumber_haram, pemeriksa_host)
+        hasil_lex = lex(taubat(sumber_haram))
         jika hasil_lex[1] != "" maka:
             kembali hasil_galat(lokal, keadaan, hasil_lex[1])
         hasil_parse = parse_program(hasil_lex[0], 0)
@@ -1905,7 +1965,7 @@ surah TheOnes:
         daftar_ayat = urutkan_ayat(daftar_ayat)
         diimpor_baru = tambah(keadaan[4], jalur)
         direktori_modul = direktori + direktori_dari(jalur)
-        keadaan = [keadaan[0], keadaan[1], daftar_ayat, keadaan[3], diimpor_baru, direktori_modul]
+        keadaan = [keadaan[0], keadaan[1], daftar_ayat, keadaan[3], diimpor_baru, direktori_modul, keadaan[6]]
         ulangi surah_node dalam hasil_parse[0][2]:
             ulangi pernyataan dalam surah_node[2]:
                 jika pernyataan[0] != "ayat" maka:
@@ -1914,7 +1974,7 @@ surah TheOnes:
                     keadaan = jalan[1]
                     jika jalan[2] != "normal" maka:
                         kembali jalan
-        keadaan = [keadaan[0], keadaan[1], keadaan[2], keadaan[3], keadaan[4], direktori]
+        keadaan = [keadaan[0], keadaan[1], keadaan[2], keadaan[3], keadaan[4], direktori, keadaan[6]]
         kembali hasil_normal(lokal, keadaan)
 
     tafsir: ---------- menjalankan program target ----------
@@ -1926,7 +1986,7 @@ surah TheOnes:
             ulangi pernyataan dalam surah_node[2]:
                 jika pernyataan[0] == "ayat" maka:
                     daftar_ayat = tambah(daftar_ayat, [pernyataan[1], pernyataan[2], pernyataan[3]])
-        keadaan = [[], [], urutkan_ayat(daftar_ayat), argumen_target, [], direktori_target]
+        keadaan = [[], [], urutkan_ayat(daftar_ayat), argumen_target, [], direktori_target, []]
         lokal = []
         ulangi surah_node dalam surah_list:
             ulangi pernyataan dalam surah_node[2]:
@@ -1981,9 +2041,11 @@ surah TheOnes:
         jalur = "../examples/sapa.ones"
         argumen_target = []
         jika panjang(argumen_host) > 0 maka:
+            tabayyun(argumen_host[0], pemeriksa_host)
             jalur = taubat(argumen_host[0])
             i = 1
             ulangi selama i < panjang(argumen_host):
+                tabayyun(argumen_host[i], pemeriksa_host)
                 argumen_target = tambah(argumen_target, taubat(argumen_host[i]))
                 i = i + 1
         bacaan = baca_target(jalur)
@@ -2000,7 +2062,8 @@ surah TheOnes:
         jika tidak mengandung(sumber_haram, "bismillah") maka:
             ucap("Galat: Program harus dibuka dengan 'bismillah'")
             kembali
-        sumber = halal(sumber_haram)
+        tabayyun(sumber_haram, pemeriksa_host)
+        sumber = taubat(sumber_haram)
         hasil_lex = lex(sumber)
         jika hasil_lex[1] != "" maka:
             ucap("Galat: " + hasil_lex[1])

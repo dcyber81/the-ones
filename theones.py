@@ -19,6 +19,10 @@ selfhost/theones.ones; berkas ini adalah runtime bootstrap-nya.
 
 import ast
 import datetime
+import hashlib
+import html as _html
+import json
+import os
 import difflib
 import re
 import sys
@@ -26,7 +30,7 @@ import threading
 from fractions import Fraction
 from pathlib import Path
 
-VERSI = "0.3.0"
+VERSI = "0.4.0"
 
 
 # ---------------------------------------------------------------------------
@@ -76,18 +80,87 @@ class _Lanjut(Exception):
 
 class Nilai:
     """Sebuah nilai THE ONES. `haram=True` berarti data belum terverifikasi
-    (mis. masukan dari luar) dan tidak boleh mengalir ke konteks halal
-    seperti ucap() sebelum dibersihkan dengan taubat()."""
+    dan tidak boleh mengalir ke konteks halal seperti ucap().
+    `terverifikasi=True` hanya dipasang tabayyun(x, pemeriksa) setelah
+    ayat pemeriksa menyatakan benar; hanya nilai haram yang
+    terverifikasi yang boleh dibersihkan taubat(). Tidak ada jalan
+    pintas relabel: halal() sudah dihapus. `luar=True` menandai data
+    yang berasal dari luar program (berkas/argumen/masukan)."""
 
-    __slots__ = ("isi", "haram")
+    __slots__ = ("isi", "haram", "terverifikasi", "luar")
 
-    def __init__(self, isi, haram=False):
+    def __init__(self, isi, haram=False, terverifikasi=False, luar=False):
         self.isi = isi
         self.haram = haram
+        self.terverifikasi = terverifikasi
+        self.luar = luar
 
     def __repr__(self):
         tanda = " [haram]" if self.haram else ""
         return f"Nilai({self.isi!r}{tanda})"
+
+
+def _turunan(isi, *sumber, haram=None):
+    """Nilai hasil operasi: status haram/luar menular dari sumbernya,
+    status terverifikasi TIDAK ikut (hasil transformasi harus
+    diverifikasi ulang)."""
+    if haram is None:
+        haram = any(isinstance(n, Nilai) and n.haram for n in sumber)
+    luar = any(isinstance(n, Nilai) and n.luar for n in sumber)
+    return Nilai(isi, haram=haram, luar=luar)
+
+
+class DaftarBeku(list):
+    """Daftar amanah: isinya tidak bisa diubah lewat jalan mana pun,
+    termasuk lewat alias (b = amanah_daftar; b[0] = x)."""
+
+    def _tolak(self, *a, **k):
+        raise GalatTheOnes(
+            "Daftar ini adalah amanah (beku) dan isinya tidak boleh diubah",
+            inggris="This list is an amanah (frozen trust) and cannot "
+                    "be changed")
+    __setitem__ = __delitem__ = append = extend = insert = remove = \
+        pop = clear = sort = reverse = __iadd__ = __imul__ = _tolak
+
+
+class KamusBeku(dict):
+    """Kamus amanah: beku mendalam, alias pun tidak bisa mengubahnya."""
+
+    def _tolak(self, *a, **k):
+        raise GalatTheOnes(
+            "Kamus ini adalah amanah (beku) dan isinya tidak boleh diubah",
+            inggris="This dictionary is an amanah (frozen trust) and "
+                    "cannot be changed")
+    __setitem__ = __delitem__ = clear = pop = popitem = setdefault = \
+        update = _tolak
+
+
+def _bekukan(nilai):
+    """Salinan mendalam yang beku dari sebuah Nilai (untuk amanah):
+    daftar/kamus bersarang ikut beku; aslinya tidak ikut membeku."""
+    isi = nilai.isi
+    if isinstance(isi, list):
+        isi = DaftarBeku(_bekukan(e) if isinstance(e, Nilai)
+                         else Nilai(e) for e in isi)
+    elif isinstance(isi, dict):
+        isi = KamusBeku({k: _bekukan(v) if isinstance(v, Nilai)
+                         else Nilai(v) for k, v in isi.items()})
+    return Nilai(isi, haram=nilai.haram,
+                 terverifikasi=nilai.terverifikasi, luar=nilai.luar)
+
+
+class AyatNilai:
+    """Ayat sebagai nilai (closure): parameter, badan, dan lingkungan
+    tempat ia didefinisikan (variabel yang ditangkap bisa dibaca)."""
+
+    __slots__ = ("nama", "parameter", "badan", "env", "baris")
+
+    def __init__(self, nama, parameter, badan, env, baris):
+        self.nama = nama
+        self.parameter = parameter
+        self.badan = badan
+        self.env = env
+        self.baris = baris
 
 
 def _gabung_haram(*nilai):
@@ -734,15 +807,105 @@ class Lingkungan:
 
 
 class Interpreter:
-    def __init__(self, direktori=".", argumen=None):
+    def __init__(self, direktori=".", argumen=None, izin=None):
         self.ayat = {}          # nama -> (parameter, isi, baris)
-        self.hisab = []         # jejak audit
+        self.hisab = []         # jejak audit: daftar dict berantai hash
         self.global_env = Lingkungan()
         # Direktori program yang sedang berjalan: acuan impor & baca_berkas.
-        self.direktori = Path(direktori)
+        self.direktori = Path(direktori).resolve()
+        # Sandbox: berkas hanya boleh diakses di dalam pohon direktori
+        # program, atau pohon yang diberikan pengguna secara eksplisit
+        # lewat argumen baris perintah (izin).
+        self.akar_program = self.direktori
+        self.izin = [Path(i).resolve() for i in (izin or [])]
         self.diimpor = set()    # jalur absolut berkas yang sudah diimpor
         # Argumen baris perintah sesudah nama program (untuk argumen()).
         self.argumen_program = list(argumen or [])
+        # Hisab persisten: log append-only berantai hash di folder
+        # program (atau THEONES_HISAB_LOG). Rantai dilanjutkan dari
+        # entri terakhir yang sudah ada.
+        jalur_log = os.environ.get("THEONES_HISAB_LOG")
+        self.hisab_log = (Path(jalur_log) if jalur_log
+                          else self.akar_program / "hisab.log")
+        self._hisab_terakhir = self._baca_hash_terakhir()
+        self._hisab_galat = None
+
+    # -- sandbox berkas -------------------------------------------------------
+    def _jalur_aman(self, jalur, baris, untuk_tulis=False):
+        """Selesaikan jalur relatif thd. direktori berjalan dan tolak
+        yang keluar dari sandbox (../, symlink keluar, absolut)."""
+        if Path(jalur).is_absolute():
+            raise GalatTheOnes(
+                "Jalur berkas harus relatif terhadap program", baris,
+                inggris="File paths must be relative to the program")
+        tujuan = (self.direktori / jalur).resolve()
+        akar = [self.akar_program] if untuk_tulis else \
+            [self.akar_program, *self.izin]
+        for a in akar:
+            if tujuan == a or a in tujuan.parents:
+                return tujuan
+        raise GalatTheOnes(
+            f"Jalur {jalur!r} keluar dari folder program (sandbox); "
+            "ditolak", baris,
+            inggris=f"Path {jalur!r} escapes the program folder "
+                    "(sandbox); refused",
+            petunjuk="Berkas hanya boleh di dalam pohon folder program, "
+                     "atau diberikan eksplisit lewat argumen baris "
+                     "perintah oleh pengguna")
+
+    # -- hisab persisten berantai hash -----------------------------------------
+    def _baca_hash_terakhir(self):
+        try:
+            baris_terakhir = None
+            with open(self.hisab_log, encoding="utf-8") as f:
+                for baris in f:
+                    if baris.strip():
+                        baris_terakhir = baris
+            if baris_terakhir:
+                return json.loads(baris_terakhir).get("hash", "0" * 64)
+        except (OSError, ValueError):
+            pass
+        return "0" * 64
+
+    @staticmethod
+    def _hash_hisab(sebelum, waktu, catatan):
+        return hashlib.sha256(
+            f"{sebelum}|{waktu}|{catatan}".encode("utf-8")).hexdigest()
+
+    def _catat_hisab(self, catatan):
+        waktu = datetime.datetime.now().astimezone().isoformat(
+            timespec="seconds")
+        sebelum = self._hisab_terakhir
+        h = self._hash_hisab(sebelum, waktu, catatan)
+        entri = {"waktu": waktu, "catatan": catatan,
+                 "sebelum": sebelum, "hash": h}
+        self.hisab.append(entri)
+        self._hisab_terakhir = h
+        try:
+            with open(self.hisab_log, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entri, ensure_ascii=False) + "\n")
+        except OSError as galat:
+            self._hisab_galat = galat.strerror
+
+    def _verifikasi_hisab(self):
+        """Periksa rantai hash log hisab persisten: benar bila utuh."""
+        sebelum = "0" * 64
+        try:
+            with open(self.hisab_log, encoding="utf-8") as f:
+                for baris in f:
+                    if not baris.strip():
+                        continue
+                    entri = json.loads(baris)
+                    if entri.get("sebelum") != sebelum:
+                        return False
+                    if entri.get("hash") != self._hash_hisab(
+                            sebelum, entri.get("waktu", ""),
+                            entri.get("catatan", "")):
+                        return False
+                    sebelum = entri["hash"]
+        except (OSError, ValueError):
+            return False
+        return True
 
     # -- program -------------------------------------------------------------
     def jalankan(self, program):
@@ -758,8 +921,7 @@ class Interpreter:
             # Jalankan pernyataan tingkat surah (di luar ayat).
             for _, _, _, isi in surah_list:
                 for pernyataan in isi:
-                    if pernyataan[0] != "ayat":
-                        self.eksekusi(pernyataan, self.global_env)
+                    self.eksekusi(pernyataan, self.global_env)
             # Panggil ayat utama bila ada.
             if "utama" in self.ayat:
                 self.panggil_ayat("utama", [], None)
@@ -769,14 +931,21 @@ class Interpreter:
             # kegagalannya (prinsip hisab, QS. Al-Isra' 17:14).
             if self.hisab:
                 print("=== HISAB ===")
-                for i, catatan in enumerate(self.hisab, start=1):
-                    print(f"{i}. {catatan}")
+                for i, entri in enumerate(self.hisab, start=1):
+                    print(f"{i}. {entri['catatan']} "
+                          f"[{entri['waktu']} #{entri['hash'][:12]}]")
+                if self._hisab_galat:
+                    print(f"(hisab tidak bisa ditulis ke "
+                          f"{self.hisab_log}: {self._hisab_galat})")
 
     def eksekusi_impor(self, jalur, baris):
         """impor "modul.ones" — muat surah lain: ayat-ayatnya didaftarkan,
         pernyataan tingkat surahnya dijalankan, ayat 'utama' modul TIDAK
         dipanggil (itu titik masuk program utama saja). Impor berputar
         dan nama ayat yang bentrok ditolak."""
+        # Impor adalah KODE yang dipilih penulis program (seperti
+        # impor pustaka ../pustaka/...), bukan data: jalurnya cukup
+        # relatif. Sandbox berlaku untuk baca/tulis DATA berkas.
         if Path(jalur).is_absolute():
             raise GalatTheOnes(
                 "Jalur impor harus relatif terhadap program", baris)
@@ -807,8 +976,9 @@ class Interpreter:
         try:
             for _, _, _, isi in surah_list:
                 for pernyataan in isi:
-                    if pernyataan[0] != "ayat":
-                        self.eksekusi(pernyataan, self.global_env)
+                    if pernyataan[0] == "ayat" and pernyataan[2] == "utama":
+                        continue
+                    self.eksekusi(pernyataan, self.global_env)
         finally:
             self.direktori = direktori_lama
 
@@ -822,7 +992,15 @@ class Interpreter:
         baris = node[1]
 
         if jenis == "ayat":
-            return  # sudah didaftarkan
+            # Ayat sebagai nilai (closure): ikat namanya di lingkungan
+            # saat ini dengan lingkungan tangkapan, supaya bisa
+            # diteruskan sebagai argumen (mis. pemeriksa tabayyun)
+            # dan membaca variabel dari tempat ia didefinisikan.
+            _, _, nama, parameter, badan = node
+            env.variabel[nama] = (
+                Nilai(AyatNilai(nama, parameter, badan, env, baris)),
+                False)
+            return
         if jenis == "impor":
             self.eksekusi_impor(node[2], baris)
             return
@@ -840,6 +1018,12 @@ class Interpreter:
                     petunjuk=f"Buat dulu, mis. {nama} = {{}} untuk kamus "
                              f"atau {nama} = [] untuk daftar")
             wadah, adalah_amanah = ada
+            if isinstance(wadah.isi, (DaftarBeku, KamusBeku)):
+                raise GalatTheOnes(
+                    f"Isi '{nama}' adalah amanah beku dan tidak boleh "
+                    "diubah, termasuk lewat alias", baris,
+                    inggris=f"'{nama}' holds a frozen amanah and cannot "
+                            "be changed, not even through an alias")
             if adalah_amanah:
                 raise GalatTheOnes(
                     f"'{nama}' adalah amanah dan isinya tidak boleh diubah",
@@ -877,8 +1061,11 @@ class Interpreter:
             if wajib_halal and nilai.haram:
                 raise GalatTheOnes(
                     f"Data haram tidak boleh masuk amanah halal '{nama}'. "
-                    "Bersihkan dulu dengan taubat()", baris)
-            env.tetapkan(nama, nilai, baris, amanah=True)
+                    "Verifikasi dengan tabayyun(x, pemeriksa) lalu "
+                    "bersihkan dengan taubat()", baris)
+            # Beku mendalam: daftar/kamus bersarang tidak bisa diubah
+            # lewat alias mana pun sesudah ini.
+            env.tetapkan(nama, _bekukan(nilai), baris, amanah=True)
             return
         if jenis == "expr":
             self.nilai_expr(node[2], env)
@@ -922,10 +1109,10 @@ class Interpreter:
                 elemen_list = daftar.isi
             elif isinstance(daftar.isi, dict):
                 # Iterasi kamus menghasilkan kunci-kuncinya.
-                elemen_list = [Nilai(k, haram=daftar.haram)
+                elemen_list = [_turunan(k, daftar)
                                for k in daftar.isi]
             elif isinstance(daftar.isi, str):
-                elemen_list = [Nilai(h, haram=daftar.haram)
+                elemen_list = [_turunan(h, daftar)
                                for h in daftar.isi]
             else:
                 raise GalatTheOnes(
@@ -972,10 +1159,11 @@ class Interpreter:
             return Nilai(node[2])
         if jenis == "daftar":
             elemen = [self.nilai_expr(e, env) for e in node[2]]
-            return Nilai(elemen, haram=_gabung_haram(*elemen))
+            return _turunan(elemen, *elemen)
         if jenis == "kamus":
             isi = {}
             haram = False
+            luar = False
             for kunci_node, nilai_node in node[2]:
                 kunci = self.nilai_expr(kunci_node, env)
                 if not isinstance(kunci.isi, (str, int, float, bool)):
@@ -985,10 +1173,15 @@ class Interpreter:
                 nilai = self.nilai_expr(nilai_node, env)
                 isi[kunci.isi] = nilai
                 haram = haram or kunci.haram or nilai.haram
-            return Nilai(isi, haram=haram)
+                luar = luar or kunci.luar or nilai.luar
+            return Nilai(isi, haram=haram, luar=luar)
         if jenis == "nama":
             nama = node[2]
             ada = env.cari(nama)
+            if ada is None and nama in self.ayat:
+                parameter, badan, baris_def = self.ayat[nama]
+                return Nilai(AyatNilai(nama, parameter, badan,
+                                       self.global_env, baris_def))
             if ada is None:
                 mirip = difflib.get_close_matches(
                     nama, sorted(env.semua_nama()), n=1, cutoff=0.6)
@@ -1006,7 +1199,7 @@ class Interpreter:
             nilai = self.nilai_expr(node[2], env)
             if not isinstance(nilai.isi, (int, float, Fraction)):
                 raise GalatTheOnes("Tanda '-' hanya untuk angka", baris)
-            return Nilai(-nilai.isi, haram=nilai.haram)
+            return _turunan(-nilai.isi, nilai)
         if jenis == "dan":
             kiri = self.nilai_expr(node[2], env)
             if not kebenaran(kiri):
@@ -1059,9 +1252,11 @@ class Interpreter:
                                   "Periksa kunci yang ada dengan "
                                   "kunci(kamus)"))
                 elemen = wadah.isi[indeks.isi]
-                return Nilai(elemen.isi,
-                             haram=elemen.haram or wadah.haram
-                             or indeks.haram)
+                # Identitas dipertahankan agar tabayyun(x, pemeriksa)
+                # pada elemen membuka taubat elemen yang sama.
+                elemen.haram = elemen.haram or wadah.haram or indeks.haram
+                elemen.luar = elemen.luar or wadah.luar or indeks.luar
+                return elemen
             if not isinstance(wadah.isi, (list, str)):
                 raise GalatTheOnes(
                     "Hanya daftar/teks/kamus yang bisa diindeks", baris)
@@ -1076,13 +1271,17 @@ class Interpreter:
                     petunjuk="Indeks mulai dari 0; periksa panjang() "
                              "daftar/teksnya")
             if isinstance(elemen, Nilai):
-                return Nilai(elemen.isi, haram=elemen.haram or wadah.haram)
-            return Nilai(elemen, haram=wadah.haram)
+                elemen.haram = elemen.haram or wadah.haram
+                elemen.luar = elemen.luar or wadah.luar
+                return elemen
+            return _turunan(elemen, wadah)
         if jenis == "atribut":
             # Satu-satunya atribut bawaan: hisab.catat
             _, _, objek_node, atribut = node
             if objek_node[0] == "nama" and objek_node[2] == "hisab" and atribut == "catat":
                 return Nilai(("__hisab_catat__",))
+            if objek_node[0] == "nama" and objek_node[2] == "hisab" and atribut == "verifikasi":
+                return Nilai(("__hisab_verifikasi__",))
             raise GalatTheOnes(f"Atribut '{atribut}' tidak dikenal", baris)
         if jenis == "panggil":
             return self.panggil(node, env)
@@ -1092,9 +1291,9 @@ class Interpreter:
         a, b = kiri.isi, kanan.isi
         haram = kiri.haram or kanan.haram
         if op == "+" and (isinstance(a, str) or isinstance(b, str)):
-            return Nilai(format_nilai(kiri) + format_nilai(kanan), haram=haram)
+            return _turunan(format_nilai(kiri) + format_nilai(kanan), kiri, kanan)
         if op == "+" and isinstance(a, list) and isinstance(b, list):
-            return Nilai(a + b, haram=haram)
+            return _turunan(list(a) + list(b), kiri, kanan)
         if not isinstance(a, (int, float, Fraction)) or \
                 not isinstance(b, (int, float, Fraction)):
             raise GalatTheOnes(
@@ -1125,7 +1324,7 @@ class Interpreter:
                 "Pembagian dengan nol", baris,
                 inggris="Division by zero",
                 petunjuk="Periksa penyebutnya; nol tidak bisa jadi pembagi")
-        return Nilai(hasil, haram=haram)
+        return _turunan(hasil, kiri, kanan)
 
     # -- pemanggilan -----------------------------------------------------------
     def panggil(self, node, env):
@@ -1137,16 +1336,36 @@ class Interpreter:
             penanda = self.nilai_expr(fungsi_node, env)
             if penanda.isi == ("__hisab_catat__",):
                 return self.builtin_hisab_catat(argumen, baris)
+            if penanda.isi == ("__hisab_verifikasi__",):
+                if argumen:
+                    raise GalatTheOnes(
+                        "hisab.verifikasi() tidak membutuhkan argumen",
+                        baris)
+                return Nilai(self._verifikasi_hisab())
 
+        if fungsi_node[0] == "nama" and fungsi_node[2] == "halal":
+            raise GalatTheOnes(
+                "halal() sudah dihapus: tidak ada relabel satu baris. "
+                "Satu-satunya jalan haram menjadi halal adalah "
+                "tabayyun(x, pemeriksa) lalu taubat(x)", baris,
+                inggris="halal() was removed: no one-line relabeling. "
+                        "Verify with tabayyun(x, pemeriksa), then "
+                        "taubat(x)")
         if fungsi_node[0] != "nama":
+            fungsi = self.nilai_expr(fungsi_node, env)
+            if isinstance(fungsi.isi, AyatNilai):
+                return self.panggil_closure(fungsi.isi, argumen, baris)
             raise GalatTheOnes("Hanya ayat/fungsi bawaan yang bisa dipanggil", baris)
         nama = fungsi_node[2]
+        ada = env.cari(nama)
+        if ada is not None and isinstance(ada[0].isi, AyatNilai):
+            return self.panggil_closure(ada[0].isi, argumen, baris)
 
         builtin = {
             "ucap": self.builtin_ucap,
             "tabayyun": self.builtin_tabayyun,
             "taubat": self.builtin_taubat,
-            "halal": self.builtin_halal,
+            "tulis_berkas": self.builtin_tulis_berkas,
             "haram": self.builtin_haram,
             "panjang": self.builtin_panjang,
             "teks": self.builtin_teks,
@@ -1179,20 +1398,26 @@ class Interpreter:
             return self.panggil_ayat(nama, argumen, baris)
         raise GalatTheOnes(f"Ayat/fungsi '{nama}' tidak ditemukan", baris)
 
-    def panggil_ayat(self, nama, argumen, baris):
-        parameter, badan, baris_def = self.ayat[nama]
-        if len(argumen) != len(parameter):
+    def panggil_closure(self, closure, argumen, baris):
+        if len(argumen) != len(closure.parameter):
             raise GalatTheOnes(
-                f"Ayat '{nama}' membutuhkan {len(parameter)} argumen, "
-                f"diberikan {len(argumen)}", baris or baris_def)
-        env = Lingkungan(induk=self.global_env)
-        for nama_param, nilai in zip(parameter, argumen):
+                f"Ayat '{closure.nama}' membutuhkan "
+                f"{len(closure.parameter)} argumen, diberikan "
+                f"{len(argumen)}", baris or closure.baris)
+        env = Lingkungan(induk=closure.env)
+        for nama_param, nilai in zip(closure.parameter, argumen):
             env.variabel[nama_param] = (nilai, False)
         try:
-            self.eksekusi_blok(badan, env)
+            self.eksekusi_blok(closure.badan, env)
         except _Kembali as kembali:
             return kembali.nilai
         return Nilai(None)
+
+    def panggil_ayat(self, nama, argumen, baris):
+        parameter, badan, baris_def = self.ayat[nama]
+        return self.panggil_closure(
+            AyatNilai(nama, parameter, badan, self.global_env,
+                      baris_def), argumen, baris)
 
     # -- fungsi bawaan -----------------------------------------------------------
     def _satu_argumen(self, nama, argumen, baris):
@@ -1217,53 +1442,125 @@ class Interpreter:
         return Nilai(None)
 
     def builtin_tabayyun(self, argumen, baris):
-        """Verifikasi: benar bila nilai ada dan halal; salah bila haram/kosong."""
-        nilai = self._satu_argumen("tabayyun", argumen, baris)
-        if nilai.haram:
+        """tabayyun(x) — cek label saja: benar bila ada dan halal.
+        TIDAK membuka taubat untuk data haram.
+        tabayyun(x, pemeriksa) — pemeriksa adalah ayat yang menerima
+        x dan mengembalikan benar/salah. Bila benar, x ditandai
+        terverifikasi dan taubat(x) sesudahnya sah. Bahasa menegakkan
+        gerbangnya; kebenaran pemeriksaan adalah tanggung jawab
+        penulis pemeriksa (seperti sanad: pemeriksa harus adil)."""
+        if len(argumen) not in (1, 2):
+            raise GalatTheOnes(
+                "tabayyun() membutuhkan 1 argumen, atau 2 dengan "
+                "ayat pemeriksa: tabayyun(x, pemeriksa)", baris)
+        nilai = argumen[0]
+        kosong = nilai.isi is None or (
+            isinstance(nilai.isi, (str, list, dict))
+            and len(nilai.isi) == 0)
+        if len(argumen) == 1:
+            return Nilai(not nilai.haram and not kosong)
+        pemeriksa = argumen[1]
+        if not isinstance(pemeriksa.isi, AyatNilai):
+            raise GalatTheOnes(
+                "Argumen kedua tabayyun harus ayat pemeriksa, mis. "
+                "tabayyun(data, cek_data)", baris,
+                inggris="tabayyun's second argument must be a checker "
+                        "ayat")
+        if kosong:
             return Nilai(False)
-        if nilai.isi is None:
+        try:
+            hasil = self.panggil_closure(pemeriksa.isi, [nilai], baris)
+        except GalatTheOnes:
             return Nilai(False)
-        if isinstance(nilai.isi, (str, list, dict)) and len(nilai.isi) == 0:
-            return Nilai(False)
-        return Nilai(True)
+        if kebenaran(hasil):
+            nilai.terverifikasi = True
+            return Nilai(True)
+        return Nilai(False)
 
     def builtin_taubat(self, argumen, baris):
-        """Bersihkan data haram menjadi halal (sanitasi), termasuk
-        isi daftar/kamus di dalamnya."""
-        nilai = self._satu_argumen("taubat", argumen, baris)
-        return Nilai(self._bersihkan(nilai.isi), haram=False)
+        """taubat(x[, konteks]) — sanitasi data haram yang SUDAH
+        terverifikasi tabayyun(x, pemeriksa) menjadi halal.
+        Konteks: "teks" (bawaan: buang karakter kontrol),
+        "html" (escape &<>"'), "sql" (gandakan kutip tunggal,
+        buang ; dan --), "shell" (kutip aman satu argumen).
+        Sanitasi selalu spesifik konteks: hasil taubat sql tidak
+        otomatis aman untuk shell/html, dan sebaliknya."""
+        if len(argumen) not in (1, 2):
+            raise GalatTheOnes(
+                'taubat() membutuhkan 1 argumen, atau 2 dengan '
+                'konteks: taubat(x, "sql"|"shell"|"html"|"teks")',
+                baris)
+        nilai = argumen[0]
+        konteks = "teks"
+        if len(argumen) == 2:
+            if not isinstance(argumen[1].isi, str) or \
+                    argumen[1].isi not in ("teks", "html", "sql",
+                                           "shell"):
+                raise GalatTheOnes(
+                    'Konteks taubat harus "teks", "html", "sql", '
+                    'atau "shell"', baris)
+            konteks = argumen[1].isi
+        if nilai.haram and not nilai.terverifikasi:
+            raise GalatTheOnes(
+                "Data haram belum terverifikasi: taubat() saja tidak "
+                "cukup. Periksa dulu dengan tabayyun(x, pemeriksa)",
+                baris,
+                inggris="Unverified data: taubat() alone is not "
+                        "enough; verify first with "
+                        "tabayyun(x, pemeriksa)")
+        return Nilai(self._bersihkan(nilai.isi, konteks), haram=False)
 
-    def _bersihkan(self, isi):
+    def _bersihkan(self, isi, konteks="teks"):
         if isinstance(isi, str):
-            return re.sub(r"""[<>"'`]""", "", isi).strip()
+            return self._sanitasi_teks(isi, konteks)
         if isinstance(isi, list):
-            return [Nilai(self._bersihkan(e.isi), haram=False)
+            return [Nilai(self._bersihkan(e.isi, konteks), haram=False)
                     if isinstance(e, Nilai) else e for e in isi]
         if isinstance(isi, dict):
-            return {k: Nilai(self._bersihkan(v.isi), haram=False)
+            return {k: Nilai(self._bersihkan(v.isi, konteks),
+                             haram=False)
                     for k, v in isi.items()}
         return isi
 
-    def builtin_halal(self, argumen, baris):
-        """Tandai data sebagai halal (sumber terpercaya)."""
-        nilai = self._satu_argumen("halal", argumen, baris)
-        return Nilai(nilai.isi, haram=False)
+    @staticmethod
+    def _sanitasi_teks(teks, konteks):
+        # Karakter kontrol (termasuk NUL) selalu dibuang; tab/newline
+        # dipertahankan hanya untuk konteks teks/html.
+        if konteks in ("sql", "shell"):
+            teks = re.sub(r"[\x00-\x1f\x7f]", " ", teks)
+        else:
+            teks = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]",
+                          "", teks)
+        if konteks == "html":
+            return _html.escape(teks, quote=True)
+        if konteks == "sql":
+            # Literal SQL aman: kutip tunggal digandakan; pemisah
+            # pernyataan dan komentar dibuang.
+            return teks.replace("'", "''").replace(";", "") \
+                .replace("--", "-").strip()
+        if konteks == "shell":
+            # Satu argumen shell aman: kutip tunggal membungkus,
+            # kutip tunggal di dalam ditutup-diescape-dibuka lagi.
+            return "'" + teks.replace("'", "'\\''") + "'"
+        # Konteks teks: hanya karakter kontrol dibuang; spasi
+        # bermakna dipertahankan (rapikan() untuk memangkas).
+        return teks
 
     def builtin_haram(self, argumen, baris):
         """Tandai data sebagai haram (belum terverifikasi)."""
         nilai = self._satu_argumen("haram", argumen, baris)
-        return Nilai(nilai.isi, haram=True)
+        return Nilai(nilai.isi, haram=True, luar=nilai.luar)
 
     def builtin_panjang(self, argumen, baris):
         nilai = self._satu_argumen("panjang", argumen, baris)
         if not isinstance(nilai.isi, (str, list, dict)):
             raise GalatTheOnes("panjang() hanya untuk teks/daftar/kamus",
                                baris)
-        return Nilai(len(nilai.isi), haram=nilai.haram)
+        return _turunan(len(nilai.isi), nilai)
 
     def builtin_teks(self, argumen, baris):
         nilai = self._satu_argumen("teks", argumen, baris)
-        return Nilai(format_nilai(nilai), haram=nilai.haram)
+        return _turunan(format_nilai(nilai), nilai)
 
     def builtin_angka(self, argumen, baris):
         nilai = self._satu_argumen("angka", argumen, baris)
@@ -1272,7 +1569,7 @@ class Interpreter:
             # eksak (pakai desimal() bila memang ingin kira-kira).
             hasil = (nilai.isi.numerator
                      if nilai.isi.denominator == 1 else nilai.isi)
-            return Nilai(hasil, haram=nilai.haram)
+            return _turunan(hasil, nilai)
         try:
             hasil = float(nilai.isi)
         except (TypeError, ValueError):
@@ -1280,7 +1577,7 @@ class Interpreter:
                 f"Tidak bisa mengubah {format_nilai(nilai)!r} menjadi angka", baris)
         if hasil.is_integer():
             hasil = int(hasil)
-        return Nilai(hasil, haram=nilai.haram)
+        return _turunan(hasil, nilai)
 
     def builtin_masukan(self, argumen, baris):
         """Baca masukan pengguna. Hasilnya selalu haram sampai ditaubatkan."""
@@ -1291,24 +1588,59 @@ class Interpreter:
             teks = input(prompt)
         except EOFError:
             teks = ""
-        return Nilai(teks, haram=True)
+        return Nilai(teks, haram=True, luar=True)
 
     def builtin_baca_berkas(self, argumen, baris):
-        """Baca berkas teks (relatif terhadap program). Isinya data dari
-        luar: selalu haram sampai diverifikasi/dibersihkan."""
+        """Baca berkas teks di dalam sandbox folder program (atau
+        pohon yang diberikan pengguna lewat argumen). Isinya data
+        dari luar: haram + luar sampai tabayyun(x, pemeriksa)."""
         nilai = self._satu_argumen("baca_berkas", argumen, baris)
         if not isinstance(nilai.isi, str):
             raise GalatTheOnes("baca_berkas() membutuhkan jalur teks", baris)
-        if Path(nilai.isi).is_absolute():
-            raise GalatTheOnes(
-                "Jalur baca_berkas harus relatif terhadap program", baris)
+        berkas = self._jalur_aman(nilai.isi, baris)
         try:
-            isi = (self.direktori / nilai.isi).read_text(encoding="utf-8")
+            isi = berkas.read_text(encoding="utf-8")
         except OSError as galat:
             raise GalatTheOnes(
                 f"Tidak bisa membaca berkas {nilai.isi}: {galat.strerror}",
                 baris)
-        return Nilai(isi, haram=True)
+        return Nilai(isi, haram=True, luar=True)
+
+    def builtin_tulis_berkas(self, argumen, baris):
+        """tulis_berkas(jalur, isi[, "tambah"]) — tulis teks di dalam
+        sandbox folder program saja. Isi haram ditolak (seperti
+        ucap): verifikasi dan bersihkan dulu."""
+        if len(argumen) not in (2, 3):
+            raise GalatTheOnes(
+                'tulis_berkas() membutuhkan jalur dan isi, '
+                'mis. tulis_berkas("catatan.txt", teks)', baris)
+        jalur, isi = argumen[0], argumen[1]
+        if not isinstance(jalur.isi, str):
+            raise GalatTheOnes("tulis_berkas() membutuhkan jalur teks",
+                               baris)
+        if isi.haram:
+            raise GalatTheOnes(
+                "Data haram tidak boleh ditulis ke berkas. "
+                "Verifikasi dengan tabayyun(x, pemeriksa) lalu "
+                "taubat() dulu", baris)
+        mode = "w"
+        if len(argumen) == 3:
+            if argumen[2].isi == "tambah":
+                mode = "a"
+            elif argumen[2].isi != "tulis":
+                raise GalatTheOnes(
+                    'Mode tulis_berkas hanya "tulis" atau "tambah"',
+                    baris)
+        berkas = self._jalur_aman(jalur.isi, baris, untuk_tulis=True)
+        try:
+            berkas.parent.mkdir(parents=True, exist_ok=True)
+            with open(berkas, mode, encoding="utf-8") as f:
+                f.write(format_nilai(isi))
+        except OSError as galat:
+            raise GalatTheOnes(
+                f"Tidak bisa menulis berkas {jalur.isi}: "
+                f"{galat.strerror}", baris)
+        return Nilai(True)
 
     def builtin_argumen(self, argumen, baris):
         """Argumen baris perintah sesudah nama program, sebagai daftar
@@ -1316,8 +1648,9 @@ class Interpreter:
         diverifikasi/dibersihkan (tabayyun/taubat)."""
         if argumen:
             raise GalatTheOnes("argumen() tidak membutuhkan argumen", baris)
-        return Nilai([Nilai(a, haram=True) for a in self.argumen_program],
-                     haram=True)
+        return Nilai([Nilai(a, haram=True, luar=True)
+                      for a in self.argumen_program],
+                     haram=True, luar=True)
 
     # -- daftar & teks (v0.2) ---------------------------------------------------
     def _daftar(self, nama, nilai, baris):
@@ -1335,9 +1668,14 @@ class Interpreter:
         if len(argumen) != 2:
             raise GalatTheOnes("tambah() membutuhkan tepat 2 argumen", baris)
         daftar = self._daftar("tambah", argumen[0], baris)
+        if isinstance(daftar.isi, DaftarBeku):
+            raise GalatTheOnes(
+                "Daftar ini adalah amanah (beku); tambah() ditolak "
+                "agar alias tidak bisa mengubah titipan", baris,
+                inggris="This list is a frozen amanah; tambah() is "
+                        "refused so aliases cannot change the trust")
         nilai = argumen[1]
-        return Nilai(daftar.isi + [nilai],
-                     haram=daftar.haram or nilai.haram)
+        return _turunan(list(daftar.isi) + [nilai], daftar, nilai)
 
     def builtin_potong(self, argumen, baris):
         """potong(x, awal) / potong(x, awal, akhir) — irisan teks/daftar."""
@@ -1382,20 +1720,20 @@ class Interpreter:
         nilai = self._teks("huruf_besar",
                            self._satu_argumen("huruf_besar", argumen, baris),
                            baris)
-        return Nilai(nilai.isi.upper(), haram=nilai.haram)
+        return _turunan(nilai.isi.upper(), nilai)
 
     def builtin_huruf_kecil(self, argumen, baris):
         nilai = self._teks("huruf_kecil",
                            self._satu_argumen("huruf_kecil", argumen, baris),
                            baris)
-        return Nilai(nilai.isi.lower(), haram=nilai.haram)
+        return _turunan(nilai.isi.lower(), nilai)
 
     def builtin_rapikan(self, argumen, baris):
         """rapikan(teks) — buang spasi di awal/akhir."""
         nilai = self._teks("rapikan",
                            self._satu_argumen("rapikan", argumen, baris),
                            baris)
-        return Nilai(nilai.isi.strip(), haram=nilai.haram)
+        return _turunan(nilai.isi.strip(), nilai)
 
     def builtin_ganti(self, argumen, baris):
         """ganti(teks, lama, baru)."""
@@ -1490,7 +1828,7 @@ class Interpreter:
         nilai = self._satu_argumen("desimal", argumen, baris)
         if not isinstance(nilai.isi, (int, float, Fraction)):
             raise GalatTheOnes("desimal() hanya untuk angka/pecahan", baris)
-        return Nilai(float(nilai.isi), haram=nilai.haram)
+        return _turunan(float(nilai.isi), nilai)
 
     # -- tanggal & waktu (v0.3) ---------------------------------------------------
     _NAMA_HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat",
@@ -1545,8 +1883,9 @@ class Interpreter:
         if nilai.haram:
             raise GalatTheOnes(
                 "Data haram tidak boleh masuk catatan hisab. "
-                "Bersihkan dulu dengan taubat()", baris)
-        self.hisab.append(format_nilai(nilai))
+                "Verifikasi dengan tabayyun(x, pemeriksa) lalu "
+                "taubat() dulu", baris)
+        self._catat_hisab(format_nilai(nilai))
         return Nilai(None)
 
 
@@ -1554,10 +1893,11 @@ class Interpreter:
 # CLI
 # ---------------------------------------------------------------------------
 
-def jalankan_sumber(sumber, direktori=".", argumen=None):
+def jalankan_sumber(sumber, direktori=".", argumen=None, izin=None):
     token = lex(sumber)
     program = Parser(token).parse_program()
-    Interpreter(direktori=direktori, argumen=argumen).jalankan(program)
+    Interpreter(direktori=direktori, argumen=argumen,
+                izin=izin).jalankan(program)
 
 
 def main(argv):
@@ -1583,10 +1923,26 @@ def main(argv):
 
     def kerja():
         try:
+            # Berkas/folder yang diberikan pengguna lewat argumen
+            # adalah izin eksplisit: pohon foldernya boleh dibaca
+            # program (sandbox baca_berkas), selebihnya tidak.
+            izin = []
+            for a in argv[2:]:
+                calon = Path(a)
+                if calon.exists():
+                    izin.append(str(calon.resolve().parent
+                                    if calon.is_file()
+                                    else calon.resolve()))
+                    if calon.is_file() and calon.suffix == ".ones":
+                        # Program yang diberikan pengguna: pohon
+                        # proyeknya (folder induk) ikut diizinkan,
+                        # agar impor pustaka ../pustaka terbaca
+                        # interpreter self-host.
+                        izin.append(str(calon.resolve().parent.parent))
             jalankan_sumber(
                 sumber,
                 direktori=str(Path(argv[1]).resolve().parent),
-                argumen=argv[2:])
+                argumen=argv[2:], izin=izin)
             hasil["kode"] = 0
         except GalatTheOnes as galat:
             print(f"Galat: {galat}", file=sys.stderr)

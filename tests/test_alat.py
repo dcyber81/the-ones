@@ -6,6 +6,7 @@ Jalankan dari root repo:  python3 tests/test_alat.py
 """
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -126,8 +127,13 @@ for nama in ("sapa.ones", "amanah.ones", "refrain.ones", "belajar-01.ones"):
                                encoding="utf-8")
         hasil_asli = jalankan([ROOT / "theones.py", asli])
         hasil_rapi = jalankan([ROOT / "theones.py", rapi_berkas])
+    def normal(hasil):
+        kode, keluar, galat = hasil
+        return kode, re.sub(r" \[[^\]]*#[0-9a-f]{12}\]", "",
+                            keluar), galat
     cek(f"format menjaga keluaran program: {nama}",
-        hasil_asli == hasil_rapi, f"{hasil_asli} != {hasil_rapi}")
+        normal(hasil_asli) == normal(hasil_rapi),
+        f"{hasil_asli} != {hasil_rapi}")
 
 berantakan = (
     "bismillah   \n"
@@ -178,11 +184,14 @@ bismillah
 niat: "program bersih"
 
 surah Bersih:
+    ayat pemeriksa(x):
+        kembali panjang(teks(x)) > 0
     ayat utama:
         kiriman = masukan("Nama? ")
         jika tabayyun(kiriman) maka:
             ucap(kiriman)
-        bersih = taubat(kiriman)
+        tabayyun(kiriman, pemeriksa)
+        bersih = taubat(kiriman, "html")
         amanah pesan: halal = bersih
         ucap("Pesan aman: " + pesan)
         hisab.catat("selesai")
@@ -232,14 +241,14 @@ cek("analisis: haram lewat parameter ayat terdeteksi",
     any(t.kode == "haram" and t.baris == 6 for t in temuan), str(temuan))
 
 # Contoh resmi: hanya amanah.ones yang punya temuan (ucap haram di dalam
-# tawakkal, baris 18 — demonstrasi penangkapan galat; analisis statis
+# tawakkal, baris 23 — demonstrasi penangkapan galat; analisis statis
 # tetap melaporkannya). Contoh lain harus bersih.
 for berkas in contoh:
     temuan = analisis.analisis_sumber(
         berkas.read_text(encoding="utf-8"), berkas.name)
     if berkas.name == "amanah.ones":
-        cek("analisis: amanah.ones hanya temuan tawakkal baris 18",
-            len(temuan) == 1 and temuan[0].baris == 18
+        cek("analisis: amanah.ones hanya temuan tawakkal baris 23",
+            len(temuan) == 1 and temuan[0].baris == 23
             and temuan[0].kode == "haram", str(temuan))
     else:
         cek(f"analisis: contoh bersih {berkas.name}", temuan == [],

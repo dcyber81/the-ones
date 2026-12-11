@@ -5,13 +5,18 @@ tafsir: Data dari luar (mis. kiriman pengguna) berstatus haram:
 tafsir: belum terverifikasi, tidak boleh langsung diucapkan.
 tafsir: Verifikasi dengan tabayyun, bersihkan dengan taubat.
 surah Amanah:
+    ayat pemeriksa_isi(x):
+        tafsir: Pemeriksa tabayyun: isi ada dan tidak kosong.
+        kembali panjang(teks(x)) > 0
+
     ayat utama:
         kiriman = haram("<script>alert('xss')</script>Halo dunia")
         jika tabayyun(kiriman) maka:
             ucap(kiriman)
         selain:
             ucap("Kiriman belum terverifikasi, dibersihkan dulu...")
-        bersih = taubat(kiriman)
+        tabayyun(kiriman, pemeriksa_isi)
+        bersih = taubat(kiriman, "html")
         amanah pesan: halal = bersih
         ucap("Pesan aman: " + pesan)
         tawakkal:

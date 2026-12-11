@@ -4,6 +4,7 @@
 Jalankan dari root repo:  python3 tests/run_tests.py
 """
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -39,6 +40,12 @@ def jalankan_sumber(sumber):
         return jalankan_file(path)
     finally:
         Path(path).unlink(missing_ok=True)
+
+
+def normalisasi(keluar):
+    """Baris hisab membawa timestamp+hash yang memang berbeda tiap
+    jalan; normalkan untuk perbandingan output self-host."""
+    return re.sub(r" \[[^\]]*#[0-9a-f]{12}\]", "", keluar)
 
 
 def cek(nama, kondisi, detail=""):
@@ -138,6 +145,7 @@ print("== Perilaku bahasa ==")
 kode, keluar, galat = jalankan_sumber(
     'bismillah\nniat: "uji loop dan fungsi"\nsurah Uji:\n'
     '    ayat kuadrat(n):\n        kembali n * n\n'
+    '    ayat pemeriksa(x):\n        kembali panjang(teks(x)) > 0\n'
     '    ayat utama:\n'
     '        total = 0\n'
     '        ulangi 4 kali:\n            total = total + kuadrat(2)\n'
@@ -145,7 +153,9 @@ kode, keluar, galat = jalankan_sumber(
     '        i = 0\n'
     '        ulangi selama i < 3:\n            i = i + 1\n'
     '        ucap(i)\n'
-    '        jika tabayyun(taubat(haram("x"))) maka:\n'
+    '        data = haram("x")\n'
+    '        tabayyun(data, pemeriksa)\n'
+    '        jika tabayyun(taubat(data)) maka:\n'
     '            ucap("terverifikasi")\n')
 cek("loop, fungsi, tabayyun+taubat", kode == 0
     and "16" in keluar and "3" in keluar and "terverifikasi" in keluar,
@@ -198,17 +208,19 @@ with tempfile.TemporaryDirectory() as tmp:
     (tmp / "utama.ones").write_text(
         'bismillah\nniat: "uji impor dan baca berkas"\nsurah Utama:\n'
         '    impor "modul.ones"\n'
+        '    ayat pemeriksa(x):\n        kembali panjang(x) > 0\n'
         '    ayat utama:\n'
         '        ucap(ganda(21))\n'
         '        isi = baca_berkas("data.txt")\n'
         '        jika tabayyun(isi) maka:\n'
         '            ucap("SALAH: berkas luar harus haram")\n'
         '        selain:\n'
-        '            ucap(taubat(isi))\n',
+        '            tabayyun(isi, pemeriksa)\n'
+        '            ucap(taubat(isi, "html"))\n',
         encoding="utf-8")
     kode, keluar, galat = jalankan_file(tmp / "utama.ones")
-    cek("impor antar-surah + baca_berkas haram lalu taubat",
-        kode == 0 and "42" in keluar and "isi berkas luar" in keluar
+    cek("impor antar-surah + baca_berkas haram lalu tabayyun+taubat",
+        kode == 0 and "42" in keluar and "isi &lt;berkas&gt; luar" in keluar
         and "utama modul tidak boleh jalan" not in keluar
         and "SALAH" not in keluar,
         f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
@@ -350,12 +362,15 @@ with tempfile.NamedTemporaryFile(
         encoding="utf-8") as f:
     f.write(
         'bismillah\nniat: "uji argumen"\nsurah Uji:\n'
+        '    ayat pemeriksa(x):\n        kembali panjang(teks(x)) > 0\n'
         '    ayat utama:\n'
         '        a = argumen()\n'
+        '        tabayyun(a, pemeriksa)\n'
         '        ucap(panjang(taubat(a)))\n'
         '        jika tabayyun(a[0]) maka:\n'
         '            ucap("SALAH: argumen luar harus haram")\n'
         '        selain:\n'
+        '            tabayyun(a[0], pemeriksa)\n'
         '            ucap(taubat(a[0]))\n')
     path_argumen = f.name
 try:
@@ -375,7 +390,7 @@ for nama_file in ["sapa.ones", "refrain.ones", "waris.ones",
     kode_self, keluar_self, galat_self = jalankan_dengan_argumen(
         [SELFHOST, f"examples/{nama_file}"], timeout=120)
     cek(f"self-host {nama_file} output sama persis",
-        kode_self == 0 and keluar_self == keluar_langsung,
+        kode_self == 0 and normalisasi(keluar_self) == normalisasi(keluar_langsung),
         f"exit={kode_self} stdout={keluar_self!r} "
         f"stderr={galat_self.strip()!r}")
 
@@ -395,7 +410,7 @@ kode, keluar, galat = jalankan_dengan_argumen(
     [SELFHOST, "selfhost/theones.ones", "examples/sapa.ones"],
     timeout=300)
 cek("self-host berlapis dua menjalankan sapa.ones sama persis",
-    kode == 0 and keluar == keluar_langsung,
+    kode == 0 and normalisasi(keluar) == normalisasi(keluar_langsung),
     f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
 
 

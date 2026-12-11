@@ -74,12 +74,28 @@ Yang masih belum ada: debugger, language server (LSP), mode
   Transpiler Solidity tetap di roadmap sebagai referensi saja,
   prioritas rendah.
 
+## Kritik fatal titik jualan — sudah diperbaiki, dengan batasnya
+
+Kritik berikutnya menunjuk lubang di titik jualan sendiri. Semua
+diperbaiki di kode + tes regresi (`tests/test_keamanan.py`, tes
+properti 1.980 kasus):
+
+| Lubang | Perbaikan | Batas jujur yang tersisa |
+|---|---|---|
+| `halal(x)` relabel tanpa verifikasi | `halal()` dihapus; hanya `tabayyun(x, pemeriksa)` + `taubat()` | Bahasa menegakkan gerbang, bukan kebenaran: pemeriksa yang asal-asalan tetap lolos — tanggung jawab penulis pemeriksa |
+| `baca_berkas("../")` keluar folder | Sandbox pohon folder program; izin hanya dari argumen pengguna | `impor` kode tetap relatif bebas (pilihan penulis program); symlink di dalam pohon yang menunjuk keluar ditolak lewat resolusi jalur |
+| `amanah` diubah lewat alias | Beku mendalam daftar/kamus bersarang | — |
+| `taubat()` sanitasi naif | `taubat(x, konteks)` sql/shell/html/teks | Sanitasi konteks bukan pengganti parameterized query/escaping di lapisan tujuan; salah konteks = tetap berbahaya |
+| Karantina vault EVM terkunci selamanya | `lepas_karantina` oleh amil deployer, terbukti anvil | Amil tunggal tanpa rotasi/bukti hash; belum diaudit; jangan pakai uang beneran |
+| `hisab` catatan manual | Timestamp + log persisten berantai hash + `hisab.verifikasi()` | Tamper-evident, bukan tamper-proof; belum ada jangkar tanda tangan; mode self-host belum menulis rantai |
+| Bahasa minim (closure/tulis berkas) | Closure + `tulis_berkas` tersandbox | Class/jaringan masih roadmap; closure self-host belum menangkap variabel |
+
 ## 2. Keamanan, verifikasi, & aspek domain
 
 ### Klaim keamanan perlu audit independen
 
 Benar, dan belum terpenuhi. Yang ada sekarang: tes properti
-1.740 kasus invarian, suite tes repo, dan bukti yang bisa
+1.980 kasus invarian, suite tes repo, dan bukti yang bisa
 dijalankan ulang (`bash bukti.sh`). Itu **bukti internal**, bukan
 audit independen. Vault amanah kripto, compiler EVM, dan sanitasi
 tabayyun/taubat **belum diaudit pihak luar, belum diuji di

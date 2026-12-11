@@ -1,11 +1,17 @@
 bismillah
 niat: "laporan harian yang jujur dan tercatat: hisab sebelum tidur"
 
-tafsir: Membaca kerja/hari-ini.txt (data dari luar = haram sampai
+tafsir: Membaca hari-ini.txt di folder ini (atau berkas dari argumen) (data dari luar = haram sampai
 tafsir: diverifikasi tabayyun lalu dibersihkan taubat), mencetak
 tafsir: laporan terstruktur + hisab. Sunting data, jalankan lagi.
-tafsir: Format data didokumentasikan di kerja/hari-ini.txt.
+tafsir: Format data didokumentasikan di hari-ini.txt.
 surah LaporanHarian:
+    ayat pemeriksa_jalur(x):
+        kembali panjang(x) > 0 dan tidak mengandung(x, "..")
+
+    ayat pemeriksa_data(x):
+        kembali mengandung(x, "|")
+
     ayat cetak_bagian(judul, daftar):
         ucap("")
         ucap("== " + judul + " ==")
@@ -17,11 +23,17 @@ surah LaporanHarian:
             nomor = nomor + 1
 
     ayat utama:
-        mentah = baca_berkas("../kerja/hari-ini.txt")
+        jalur = "hari-ini.txt"
+        a = argumen()
+        jika panjang(a) > 0 maka:
+            tabayyun(a[0], pemeriksa_jalur)
+            jalur = taubat(a[0])
+        mentah = baca_berkas(jalur)
         jika tabayyun(mentah) maka:
             ucap("PERINGATAN: data luar kok halal? Periksa sumbernya.")
         selain:
             ucap("Data hari ini belum terverifikasi — tabayyun dulu.")
+        tabayyun(mentah, pemeriksa_data)
         bersih = taubat(mentah)
         hisab.catat("data hari-ini.txt diverifikasi dan dibersihkan")
 

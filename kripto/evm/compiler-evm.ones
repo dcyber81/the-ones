@@ -36,6 +36,36 @@ surah CompilerEVM:
             i = i + 1
         kembali 0 - 1
 
+    # ---------- pemeriksa tabayyun ----------
+    tafsir: Tidak ada halal() lagi: data haram (argumen, isi berkas,
+    tafsir: dan turunannya seperti bytecode/pesan galat) hanya boleh
+    tafsir: diucapkan sesudah tabayyun(x, pemeriksa) menyatakan
+    tafsir: bentuknya benar, lalu taubat(x) membersihkannya.
+    ayat pemeriksa_jalur(x):
+        s = teks(x)
+        kembali panjang(s) > 5 dan berakhir_dengan(s, ".ones")
+
+    ayat pemeriksa_teks(x):
+        kembali panjang(teks(x)) > 0
+
+    ayat pemeriksa_hex(x):
+        s = teks(x)
+        jika panjang(s) <= 2 atau potong(s, 0, 2) != "0x" maka:
+            kembali salah
+        jika panjang(s) % 2 != 0 maka:
+            kembali salah
+        untuk setiap c dalam potong(s, 2, panjang(s)):
+            jika cari("0123456789abcdef", c) < 0 maka:
+                kembali salah
+        kembali benar
+
+    ayat ucap_galat(state):
+        pesan = "GALAT KOMPILER: " + state["galat"]
+        jika tabayyun(pesan, pemeriksa_teks) maka:
+            ucap(taubat(pesan))
+        selain:
+            ucap("GALAT KOMPILER: pesan galat tidak lolos tabayyun")
+
     ayat ke_hex(n, digit):
         angka_hex = "0123456789abcdef"
         hasil = ""
@@ -312,6 +342,10 @@ surah CompilerEVM:
             kembali "address"
         jika nama == "nilai" maka:
             kembali "uint256"
+        jika ada_kunci(state["skalar"], nama) maka:
+            kembali "address"
+        jika cari(nama, "[") >= 0 maka:
+            kembali "uint256"
         i = indeks_param(state, nama)
         jika i < 0 maka:
             kembali ""
@@ -325,6 +359,19 @@ surah CompilerEVM:
             kembali benar
         jika nama == "nilai" maka:
             op(state, "CALLVALUE")
+            kembali benar
+        jika ada_kunci(state["skalar"], nama) maka:
+            tafsir: Skalar alamat (mis. amil): SLOAD slotnya langsung.
+            push_angka(state, state["skalar"][nama])
+            op(state, "SLOAD")
+            kembali benar
+        jika cari(nama, "[") >= 0 maka:
+            tafsir: Ekspresi peta sebagai nilai: peta[kunci] -> SLOAD.
+            peta = urai_peta(nama)
+            slot = slot_state(state, peta[0])
+            muat_nilai(state, peta[1])
+            kunci_peta(state, slot)
+            op(state, "SLOAD")
             kembali benar
         i = indeks_param(state, nama)
         jika i < 0 maka:
@@ -387,11 +434,12 @@ surah CompilerEVM:
                 data = tambah(data, a)
         tandatangan = nama + "(" + gabung(tipe, ",") + ")"
         topic = keccak256_hex(state, tandatangan)
-        # data event ke memori 0, 32, ...
+        # data event ke memori 64, 96, ... (0..64 dipakai kunci_peta
+        # saat argumen data berupa ekspresi peta, jangan ditimpa)
         i = 0
         ulangi selama i < panjang(data):
             muat_nilai(state, data[i])
-            push_angka(state, 32 * i)
+            push_angka(state, 64 + 32 * i)
             op(state, "MSTORE")
             i = i + 1
         # topic terindeks terbalik, lalu topic0, ukuran, offset
@@ -401,11 +449,21 @@ surah CompilerEVM:
             i = i - 1
         push_hex(state, topic)
         push_angka(state, 32 * panjang(data))
-        push_angka(state, 0)
+        push_angka(state, 64)
         op_hex(state, ke_hex(160 + 1 + panjang(terindeks), 2))
 
     ayat kompilasi_syarat(state, syarat):
-        tafsir: Syarat penjaga: "x == 0" atau "x > peta[pengirim]".
+        tafsir: Syarat penjaga: "x == 0" (x boleh ekspresi peta),
+        tafsir: "x > peta[pengirim]", atau "pengirim != amil"
+        tafsir: (perbandingan dua nilai alamat/skalar/parameter).
+        pos_tidak_sama = cari(syarat, " != ")
+        jika pos_tidak_sama >= 0 maka:
+            muat_nilai(state, rapikan(potong(syarat, 0, pos_tidak_sama)))
+            muat_nilai(state, rapikan(potong(syarat, pos_tidak_sama + 4, panjang(syarat))))
+            op(state, "EQ")
+            op(state, "ISZERO")
+            lompat_gagal(state)
+            kembali
         jika berakhir_dengan(syarat, "== 0") maka:
             nama = rapikan(potong(syarat, 0, panjang(syarat) - 4))
             muat_nilai(state, nama)
@@ -452,11 +510,12 @@ surah CompilerEVM:
             lompat_gagal(state)
             kembali
         jika mulai_dengan(baris, "kembali ") maka:
-            peta = urai_peta(rapikan(potong(baris, 8, panjang(baris))))
-            slot = slot_state(state, peta[0])
-            muat_nilai(state, peta[1])
-            kunci_peta(state, slot)
-            op(state, "SLOAD")
+            tafsir: kembali peta[kunci] atau kembali skalar (mis. amil).
+            ekspresi = rapikan(potong(baris, 8, panjang(baris)))
+            jika cari(ekspresi, "[") < 0 dan tidak ada_kunci(state["skalar"], ekspresi) maka:
+                state["galat"] = "kembali hanya peta[kunci] atau skalar dalam subset: " + baris
+                kembali
+            muat_nilai(state, ekspresi)
             push_angka(state, 0)
             op(state, "MSTORE")
             push_angka(state, 32)
@@ -546,7 +605,11 @@ surah CompilerEVM:
         jika panjang(a) == 0 maka:
             ucap("Pakai: theones kripto/evm/compiler-evm.ones kripto/vault-mini.ones")
             kembali
-        jalur = taubat(a[0])
+        mentah_jalur = a[0]
+        jika tidak tabayyun(mentah_jalur, pemeriksa_jalur) maka:
+            ucap("GALAT KOMPILER: jalur program harus berkas .ones")
+            kembali
+        jalur = taubat(mentah_jalur)
         isi = ""
         tawakkal:
             isi = baca_berkas(jalur)
@@ -555,8 +618,11 @@ surah CompilerEVM:
                 isi = baca_berkas("../" + jalur)
             jika_gagal galat_baca2:
                 isi = baca_berkas("../../" + jalur)
-        tafsir: Isi berkas tetap haram selama kompilasi; taubat() akan
-        tafsir: membuang karakter seperti > dari syarat penjaga.
+        tafsir: Isi berkas tetap haram selama kompilasi (karakter
+        tafsir: seperti > pada syarat penjaga tidak dibuang); yang
+        tafsir: diucapkan hanya keluaran yang lolos pemeriksa_hex
+        tafsir: atau pesan galat yang lolos pemeriksa_teks, keduanya
+        tafsir: lewat tabayyun lalu taubat.
         baris_bersih = []
         untuk setiap b dalam pisah(isi, "\n"):
             r = rapikan(b)
@@ -569,7 +635,7 @@ surah CompilerEVM:
             ucap("GALAT KOMPILER: program tanpa niat ditolak")
             kembali
         tabel = buat_tabel()
-        state = {"item": [], "slot": {}, "param": [], "galat": "", "tabel_xor": tabel[0], "tabel_dan": tabel[1]}
+        state = {"item": [], "slot": {}, "skalar": {}, "param": [], "galat": "", "tabel_xor": tabel[0], "tabel_dan": tabel[1]}
         fungsi_semua = []
         slot_berikut = 0
         i = 2
@@ -582,6 +648,16 @@ surah CompilerEVM:
                 peta_slot = state["slot"]
                 peta_slot[nama] = slot_berikut
                 state["slot"] = peta_slot
+                slot_berikut = slot_berikut + 1
+                i = i + 1
+            selain jika mulai_dengan(b, "amanah ") dan berakhir_dengan(b, ": alamat") maka:
+                tafsir: Skalar alamat immutable (mis. amil): slotnya
+                tafsir: diisi alamat pen-deploy oleh init code, dan
+                tafsir: tidak ada pernyataan subset yang bisa mengubahnya.
+                nama = rapikan(potong(b, 7, panjang(b) - 8))
+                peta_skalar = state["skalar"]
+                peta_skalar[nama] = slot_berikut
+                state["skalar"] = peta_skalar
                 slot_berikut = slot_berikut + 1
                 i = i + 1
             selain jika mulai_dengan(b, "ayat ") maka:
@@ -597,7 +673,7 @@ surah CompilerEVM:
                         param = tambah(param, [rapikan(bagian[0]), rapikan(bagian[1])])
                 badan = []
                 i = i + 1
-                ulangi selama i < panjang(baris_bersih) dan tidak mulai_dengan(baris_bersih[i], "ayat ") dan tidak (mulai_dengan(baris_bersih[i], "amanah ") dan berakhir_dengan(baris_bersih[i], ": peta")):
+                ulangi selama i < panjang(baris_bersih) dan tidak mulai_dengan(baris_bersih[i], "ayat ") dan tidak (mulai_dengan(baris_bersih[i], "amanah ") dan (berakhir_dengan(baris_bersih[i], ": peta") atau berakhir_dengan(baris_bersih[i], ": alamat"))):
                     badan = tambah(badan, baris_bersih[i])
                     i = i + 1
                 fungsi_semua = tambah(fungsi_semua, {"nama": nama, "param": param, "badan": badan})
@@ -605,7 +681,7 @@ surah CompilerEVM:
                 state["galat"] = "baris di luar subset EVM: " + b
                 i = i + 1
         jika panjang(state["galat"]) > 0 maka:
-            ucap(halal("GALAT KOMPILER: " + state["galat"]))
+            ucap_galat(state)
             kembali
         # dispatcher: calldata < 4 byte (termasuk ETH tanpa catatan) ditolak
         push_angka(state, 4)
@@ -641,9 +717,21 @@ surah CompilerEVM:
         untuk setiap f dalam fungsi_semua:
             kompilasi_ayat(state, f)
             jika panjang(state["galat"]) > 0 maka:
-                ucap(halal("GALAT KOMPILER: " + state["galat"]))
+                ucap_galat(state)
                 kembali
         runtime = rakit(state)
         ukuran = panjang(runtime) // 2
-        init = "61" + ke_hex(ukuran, 4) + "600e600039" + "61" + ke_hex(ukuran, 4) + "6000f3"
-        ucap(halal("0x" + init + runtime))
+        tafsir: Init code: untuk tiap skalar alamat, simpan CALLER
+        tafsir: (pen-deploy) ke slotnya — CALLER PUSH1 slot SSTORE —
+        tafsir: lalu salin runtime seperti biasa. Tanpa skalar,
+        tafsir: init tetap 14 byte persis seperti sebelumnya.
+        awalan = ""
+        untuk setiap nama_skalar dalam kunci(state["skalar"]):
+            awalan = awalan + "33" + "60" + ke_hex(state["skalar"][nama_skalar], 2) + "55"
+        geser = 14 + panjang(awalan) // 2
+        init = awalan + "61" + ke_hex(ukuran, 4) + "60" + ke_hex(geser, 2) + "600039" + "61" + ke_hex(ukuran, 4) + "6000f3"
+        keluaran = "0x" + init + runtime
+        jika tabayyun(keluaran, pemeriksa_hex) maka:
+            ucap(taubat(keluaran))
+        selain:
+            ucap("GALAT KOMPILER: keluaran bytecode tidak lolos tabayyun hex")

@@ -135,8 +135,10 @@ class SesiRepl:
     def cetak_hisab(self, keluaran):
         print("=== HISAB ===", file=keluaran)
         if self.interp.hisab:
-            for i, catatan in enumerate(self.interp.hisab, start=1):
-                print(f"{i}. {catatan}", file=keluaran)
+            for i, entri in enumerate(self.interp.hisab, start=1):
+                print(f"{i}. {entri['catatan']} "
+                      f"[{entri['waktu']} #{entri['hash'][:12]}]",
+                      file=keluaran)
         else:
             print("(belum ada catatan)", file=keluaran)
 

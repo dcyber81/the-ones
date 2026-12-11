@@ -7,14 +7,28 @@ tafsir: folder ini; atau argumen pertama) — data luar berstatus
 tafsir: haram sampai tabayyun + taubat. Payout dikunci amanah halal.
 tafsir: Format data didokumentasikan di aplikasi/data-audit.txt.
 surah Audit:
+    ayat pemeriksa_jalur(x):
+        kembali panjang(x) > 0 dan tidak mengandung(x, "..")
+
+    ayat pemeriksa_data(x):
+        kembali mengandung(x, "|")
+
+    ayat pemeriksa_klaim(x):
+        kembali panjang(teks(x)) > 0
+
+    ayat pemeriksa_angka(x):
+        kembali x >= 0
+
     ayat utama:
         jalur = "data-audit.txt"
         a = argumen()
         jika panjang(a) > 0 maka:
+            tabayyun(a[0], pemeriksa_jalur)
             jalur = taubat(a[0])
         mentah = baca_berkas(jalur)
         jika tidak tabayyun(mentah) maka:
             ucap("Data audit dari luar — tabayyun dulu sebelum dipercaya.")
+        tabayyun(mentah, pemeriksa_data)
         bersih = taubat(mentah)
         hisab.catat("data audit " + jalur + " diverifikasi dan dibersihkan")
 
@@ -90,9 +104,12 @@ surah Audit:
                     ucap(k)
                 selain:
                     ucap("Klaim belum terverifikasi — tidak dipercaya, tidak disebar.")
-                    amanah catatan: halal = taubat(k)
+                    tabayyun(k, pemeriksa_klaim)
+                    amanah catatan: halal = taubat(k, "html")
                     ucap("Setelah taubat, boleh dicatat: " + catatan)
-            hisab.catat(teks(taubat(panjang(klaim)))
+            jumlah_klaim = panjang(klaim)
+            tabayyun(jumlah_klaim, pemeriksa_angka)
+            hisab.catat(teks(taubat(jumlah_klaim))
                         + " klaim luar diverifikasi sebelum dicatat")
 
         jika rusak > 0 maka:

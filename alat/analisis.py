@@ -25,9 +25,9 @@ semantik theones.py:
     tabayyun menjawab salah dan cabang itu tidak dijalankan) —
     analisis ini mengenali penjaga itu, termasuk bentuk
     'jika tidak tabayyun(x) maka: ... selain: <x halal di sini>'.
-  - Yang membersihkan: taubat() (sanitasi) dan halal() (penandaan
-    sumber terpercaya) — keduanya mengembalikan nilai berstatus halal
-    di theones.py.
+  - Yang membersihkan: taubat() HANYA sesudah tabayyun(x, pemeriksa)
+    pada variabel yang sama. taubat() tanpa pemeriksa dan halal()
+    (sudah dihapus dari bahasa) dilaporkan sebagai temuan.
   - tawakkal TIDAK menyembunyikan temuan: ucap(haram(...)) di dalam
     tawakkal tetap dilaporkan. Di runtime galatnya memang tertangkap,
     tetapi secara statis itu tetap aliran haram ke ucap() — contohnya
@@ -55,7 +55,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from theones import GalatTheOnes, Parser, lex  # noqa: E402
 
 SUMBER_HARAM = {"haram", "masukan", "baca_berkas", "argumen"}
-PEMBERSIH = {"taubat", "halal"}
+PEMBERSIH = {"taubat"}
 # Builtin yang hasilnya selalu bersih (boolean/teks tanggal/None),
 # apa pun status argumennya — sesuai implementasi theones.py.
 HASIL_BERSIH = {
@@ -154,6 +154,7 @@ class Penganalisis:
         self._ayat_dianalisis = {}      # konteks -> status haram hasil
         self._ayat_berjalan = set()     # penjaga rekursi
         self._kembali = []        # tumpukan daftar status 'kembali'
+        self.terverifikasi = set()  # nama lolos tabayyun(x, pemeriksa)
 
     def lapor(self, baris, kode, pesan):
         asli = self.peta[baris - 1] if 1 <= baris <= len(self.peta) else baris
@@ -383,7 +384,24 @@ class Penganalisis:
             return False
         if nama in SUMBER_HARAM:
             return True
+        if nama == "halal":
+            self.lapor(baris, "haram",
+                       "halal() sudah dihapus: tidak ada relabel "
+                       "satu baris; pakai tabayyun(x, pemeriksa) "
+                       "lalu taubat(x)")
+            return any(status_argumen)
+        if nama == "tabayyun" and len(argumen) == 2 and \
+                argumen[0][0] == "nama":
+            self.terverifikasi.add(argumen[0][2])
+            return False
         if nama in PEMBERSIH:
+            if any(status_argumen):
+                nama_arg = argumen[0][2] if argumen and \
+                    argumen[0][0] == "nama" else None
+                if nama_arg not in self.terverifikasi:
+                    self.lapor(baris, "haram",
+                               "taubat() pada data haram tanpa "
+                               "tabayyun(x, pemeriksa) sebelumnya")
             return False
         if nama in HASIL_BERSIH:
             return False

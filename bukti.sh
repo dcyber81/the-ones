@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bukti THE ONES — jalankan sendiri, lihat sendiri.
 #   bash bukti.sh
-# 1) Tes properti: 1.740 kasus acak ber-seed, invarian prinsip ditegakkan.
+# 1) Tes properti: 1.980 kasus acak ber-seed, invarian prinsip ditegakkan.
 # 2) Self-hosting berlapis dua: THE ONES menjalankan THE ONES menjalankan
 #    program — output harus sama persis dengan jalan langsung.
 set -euo pipefail

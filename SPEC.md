@@ -127,7 +127,7 @@ berhenti    # keluar dari loop
 lanjut      # ke putaran berikutnya
 ```
 
-## 6. Ayat (fungsi)
+## 6. Ayat (fungsi) dan closure
 
 ```theones
 ayat bagian(harta, pembilang, penyebut):
@@ -139,49 +139,93 @@ hasil = bagian(120000000, 1, 8)
 Ayat boleh tanpa parameter (tanpa tanda kurung) dan tanpa `kembali`
 (hasilnya `kosong`). Ayat bisa saling memanggil; rekursi diperbolehkan.
 
+Ayat adalah **nilai** (closure): ayat yang didefinisikan di dalam ayat
+lain menangkap variabel dari lingkungan definisinya, bisa dikembalikan
+dan diteruskan sebagai argumen — mis. sebagai pemeriksa `tabayyun`:
+
+```theones
+ayat buat_pengali(faktor):
+    ayat kali(x):
+        kembali x * faktor
+    kembali kali
+
+kali10 = buat_pengali(10)
+ucap(kali10(4))    # 40
+```
+
+Batas jujur: belum ada class/objek dan jaringan — keduanya roadmap,
+bukan fitur saat ini. Interpreter self-host mendukung ayat sebagai
+nilai untuk pemeriksa, tetapi belum menangkap variabel (closure
+penuh hanya di runtime bootstrap).
+
 ## 7. Halal/haram — tipe keamanan
 
 Data dari luar program pada dasarnya belum terverifikasi:
 
-- `masukan("prompt")` — membaca masukan pengguna; hasilnya **selalu haram**.
+- `masukan("prompt")`, `baca_berkas(jalur)`, `argumen()` — hasilnya
+  **selalu haram** (data luar).
 - `haram(nilai)` — menandai nilai sebagai haram.
-- `halal(nilai)` — menandai nilai dari sumber terpercaya sebagai halal.
-- `taubat(nilai)` — membersihkan (sanitasi) nilai haram menjadi halal.
-  Untuk teks, karakter berbahaya `<>"'\`` dibuang.
-- `tabayyun(nilai)` — verifikasi: menghasilkan `benar` bila nilai ada dan
-  halal; `salah` bila haram atau kosong.
+- `tabayyun(x)` — cek label saja: `benar` bila ada dan halal,
+  `salah` bila haram/kosong. **Tidak** membuka `taubat()`.
+- `tabayyun(x, pemeriksa)` — `pemeriksa` adalah ayat yang menerima
+  `x` dan mengembalikan `benar`/`salah`. Bila benar, `x` ditandai
+  terverifikasi. Bahasa menegakkan gerbangnya; kebenaran pemeriksaan
+  adalah tanggung jawab penulis pemeriksa (seperti sanad: pemeriksa
+  harus adil dan teliti — bahasa tidak bisa membuktikan kebenaran
+  data untukmu).
+- `taubat(x[, konteks])` — sanitasi data haram **yang sudah
+  terverifikasi** menjadi halal. Tanpa `tabayyun(x, pemeriksa)`
+  sebelumnya, `taubat()` pada data haram ditolak. Konteks sanitasi:
+  `"teks"` (bawaan: buang karakter kontrol), `"html"` (escape
+  `&<>"'`), `"sql"` (kutip tunggal digandakan, `;` dan `--`
+  dibuang), `"shell"` (satu argumen terkutip aman). Sanitasi selalu
+  spesifik konteks: hasil untuk sql tidak otomatis aman untuk
+  shell/html.
+- **`halal()` sudah dihapus.** Tidak ada relabel satu baris:
+  satu-satunya jalan haram menjadi halal adalah
+  `tabayyun(x, pemeriksa)` lalu `taubat(x)`.
 
-Status haram **menular** lewat operasi: hasil hitungan/indeks/gabungan yang
-melibatkan data haram ikut berstatus haram.
+Status haram **menular** lewat operasi, dan status terverifikasi
+tidak ikut transformasi (hasil olahan harus diverifikasi ulang).
 
-Data haram **tidak boleh** mengalir ke konteks halal berikut — interpreter
-menolak dengan galat:
+Data haram **tidak boleh** mengalir ke konteks halal berikut —
+interpreter menolak dengan galat:
 
 - `ucap(...)` — menyampaikan ke pengguna,
 - `amanah nama: halal = ...` — titipan halal,
-- `hisab.catat(...)` — catatan audit.
+- `hisab.catat(...)` — catatan audit,
+- `tulis_berkas(...)` — menulis ke berkas.
 
-Jalan keluarnya selalu sama: verifikasi (`tabayyun`), lalu bersihkan
-(`taubat`). Lihat `examples/amanah.ones`.
+`amanah` membekukan isinya **mendalam**: daftar/kamus bersarang tidak
+bisa diubah lewat alias mana pun (`b = titipan; b[0] = x` ditolak,
+`tambah(b, ...)` ditolak).
+
+Berkas data hanya boleh diakses di dalam **sandbox** pohon folder
+program; jalur `../` keluar dan jalur absolut ditolak. Pengecualian
+sadar: pohon folder berkas yang diberikan pengguna sendiri lewat
+argumen baris perintah adalah izin eksplisit untuk dibaca.
+`impor` adalah kode pilihan penulis program, jalurnya cukup relatif.
 
 ## 8. Fungsi bawaan
 
 | Fungsi             | Keterangan                                              |
 |--------------------|---------------------------------------------------------|
 | `ucap(...)`        | cetak ke layar; menolak data haram                      |
-| `tabayyun(x)`      | verifikasi nilai → `benar`/`salah`                      |
-| `taubat(x)`        | sanitasi data haram → halal                             |
-| `halal(x)`/`haram(x)` | tandai status nilai                                  |
+| `tabayyun(x)`      | cek label → `benar`/`salah` (tidak membuka taubat)      |
+| `tabayyun(x, pemeriksa)` | verifikasi dengan ayat pemeriksa; membuka taubat  |
+| `taubat(x[, konteks])` | sanitasi terverifikasi → halal (teks/html/sql/shell) |
+| `haram(x)`         | tandai status haram                                     |
 | `masukan(prompt)`  | baca masukan pengguna (hasil haram)                     |
-| `baca_berkas(jalur)` | baca berkas teks relatif thd. program (hasil haram)   |
-| `argumen()`        | argumen baris perintah sesudah nama program, daftar teks (hasil haram) |
-| `panjang(x)`       | panjang teks/daftar                                     |
+| `baca_berkas(jalur)` | baca berkas teks di sandbox folder program (hasil haram) |
+| `tulis_berkas(jalur, isi[, "tambah"])` | tulis teks di sandbox; isi haram ditolak |
+| `argumen()`        | argumen baris perintah sesudah nama program (hasil haram) |
+| `panjang(x)`       | panjang teks/daftar/kamus                               |
 | `teks(x)`          | ubah nilai menjadi teks                                 |
 | `angka(x)`         | ubah nilai menjadi angka                                |
-| `tambah(daftar, nilai)` | daftar baru dengan nilai di akhir (asli utuh)      |
-| `potong(x, awal[, akhir])` | irisan teks/daftar                           |
-| `pisah(teks[, pemisah])` | teks → daftar                                   |
-| `gabung(daftar[, pemisah])` | daftar → teks                                |
+| `tambah(daftar, nilai)` | daftar baru; ditolak untuk daftar amanah beku      |
+| `potong(x, awal[, akhir])` | irisan teks/daftar                              |
+| `pisah(teks[, pemisah])` | teks → daftar                                     |
+| `gabung(daftar[, pemisah])` | daftar → teks                                  |
 | `huruf_besar(x)` / `huruf_kecil(x)` | ubah kapitalisasi teks             |
 | `rapikan(x)`       | buang spasi awal/akhir teks                             |
 | `ganti(teks, lama, baru)` | ganti bagian teks                                |
@@ -194,10 +238,8 @@ Jalan keluarnya selalu sama: verifikasi (`tabayyun`), lalu bersihkan
 | `hari_ini()`       | tanggal hari ini, teks `YYYY-MM-DD` (v0.3)              |
 | `nama_hari([tanggal])` | nama hari Indonesia (v0.3)                          |
 | `format_tanggal(t)` | `2026-12-11` → `11 Desember 2026` (v0.3)               |
-| `hisab.catat(x)`   | tambah catatan audit; dicetak di akhir program          |
-
-Semua fungsi di atas meneruskan status haram: hasil operasi yang
-melibatkan data haram ikut berstatus haram.
+| `hisab.catat(x)`   | tambah catatan audit berantai hash                      |
+| `hisab.verifikasi()` | periksa rantai hash log hisab → `benar`/`salah`       |
 
 ### Impor antar-surah (v0.2)
 
@@ -214,17 +256,24 @@ pernyataan tingkat surahnya dijalankan, tetapi ayat `utama` modul tidak
 dipanggil. Impor berputar/berulang dan nama ayat yang bentrok ditolak.
 Lihat `examples/impor-utama.ones` + `examples/modul-salam.ones`.
 
-## 9. Hisab — jejak audit
+## 9. Hisab — jejak audit berantai hash
 
-`hisab.catat("...")` menambahkan catatan ke jejak audit. Di akhir program,
-bila ada catatan, interpreter mencetaknya:
+`hisab.catat("...")` menambahkan catatan dengan **timestamp** dan
+**hash berantai** (setiap entri meng-hash entri sebelumnya), ditulis
+append-only ke `hisab.log` di folder program (atau jalur
+`THEONES_HISAB_LOG`), dan dicetak di akhir program:
 
 ```
 === HISAB ===
-1. sapa selesai
+1. sapa selesai [2026-12-11T12:00:00+07:00 #a1b2c3d4e5f6]
 ```
 
-Semua tercatat dan bisa diaudit ulang — termasuk oleh diri sendiri.
+Rantai dilanjutkan antarjalan program; mengubah catatan lama
+terdeteksi `hisab.verifikasi()`. Ini tamper-evident, bukan
+tamper-proof: siapa pun yang bisa menulis berkas log bisa menulis
+ulang seluruh rantai — jangkar kepercayaan eksternal (mis. tanda
+tangan) belum ada. Interpreter self-host mencetak hisab target
+tanpa timestamp/rantai (batas yang dinyatakan).
 
 ## 10. Tawakkal — penanganan galat
 
