@@ -1,0 +1,6 @@
+# THE ONES adalah bahasa tersendiri (.ones), bukan Python.
+*.ones linguist-language=THE-ONES linguist-detectable=true
+*.tbc linguist-language=THE-ONES linguist-detectable=true
+# Tes dan alat Python adalah pendukung, bukan bahasa utamanya.
+tests/* linguist-generated=true
+alat/* linguist-generated=true
