@@ -5,6 +5,12 @@ Semua perubahan penting THE ONES dicatat di sini (hisab versi).
 ## [Belum rilis] — self-hosting
 
 ### Ditambah
+- **Kripto**: `kripto/vault.ones` (vault amanah multi-pengguna:
+  karantina dana asing sampai tabayyun, penarikan hanya pemilik,
+  zakat 1/40 eksak, waris An-Nisa eksak, buku besar hisab),
+  `kripto/AmanahVault.sol` (implementasi referensi Solidity —
+  ter-compile, belum diaudit, tidak di-deploy), `docs/kripto.md`,
+  dan `tests/test_kripto.py` (28 pemeriksaan).
 - **Suite bukti** ("itu harus bisa terbukti"): `docs/bukti.md`,
   `bukti.sh`, dan `tests/test_properti.py` — 1.740 kasus acak
   ber-seed menegakkan invarian amanah, haram/taubat, waris, zakat,

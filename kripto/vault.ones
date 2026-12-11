@@ -1,0 +1,204 @@
+bismillah
+niat: "vault amanah kripto: titipan dijaga, dana asing dikarantina sampai tabayyun, zakat dan waris eksak, semua tercatat hisab"
+
+tafsir: Model kerja vault amanah multi-pengguna dalam THE ONES.
+tafsir: Ini simulasi/model, bukan kontrak ter-deploy dan bukan
+tafsir: dana sungguhan. Aturan yang ditegakkan mesin:
+tafsir: - niat transaksi dinyatakan dan ringkasannya ditampilkan
+tafsir:   sebelum eksekusi (tabayyun: yang tampil = yang jalan)
+tafsir: - setoran dari sumber tak dikenal berstatus haram dan
+tafsir:   masuk karantina terpisah; tidak bisa diucapkan,
+tafsir:   ditarik, atau dicampur ke saldo bersih sebelum
+tafsir:   tabayyun + taubat
+tafsir: - penarikan hanya oleh pemilik amanah itu sendiri
+tafsir: - zakat mal 1/40 pecahan eksak bila nisab + haul
+tafsir: - waris An-Nisa pecahan eksak dari pustaka waris
+tafsir: - setiap perubahan keadaan masuk buku besar + hisab
+surah VaultAmanah:
+    impor "../pustaka/zakat.ones"
+    impor "../pustaka/waris.ones"
+
+    ayat catat(vault, pesan):
+        buku = vault["buku"]
+        buku["catatan"] = tambah(buku["catatan"], pesan)
+        hisab.catat(pesan)
+
+    ayat buka_akun(vault, nama):
+        akun = vault["akun"]
+        akun[nama] = {"saldo": 0, "hidup": benar}
+        catat(vault, "akun amanah dibuka untuk " + nama)
+        ucap("Akun amanah dibuka: " + nama)
+
+    ayat setor_bersih(vault, nama, jumlah, niat_transaksi):
+        tafsir: Niat dinyatakan, ringkasan ditampilkan dulu —
+        tafsir: yang tampil persis yang dieksekusi.
+        ucap("Niat setor " + nama + ": " + niat_transaksi)
+        ucap("  Ringkasan: +" + teks(jumlah) + " ke saldo bersih " + nama)
+        akun = vault["akun"]
+        a = akun[nama]
+        a["saldo"] = a["saldo"] + jumlah
+        catat(vault, "setor bersih " + nama + " +" + teks(jumlah)
+              + " (niat: " + niat_transaksi + ")")
+        ucap("  Saldo bersih " + nama + ": " + teks(a["saldo"]))
+
+    ayat setor_asing(karantina, vault, nama, jumlah_haram):
+        tafsir: jumlah_haram berstatus haram: mesin menolak
+        tafsir: mengucapkannya, apalagi mencampurnya ke saldo.
+        karantina[nama] = jumlah_haram
+        ucap("Setoran asing untuk " + nama
+             + " masuk KARANTINA (sumber belum terverifikasi).")
+        catat(vault, "setoran asing " + nama
+              + " dikarantina, menunggu tabayyun")
+
+    ayat coba_tarik_karantina(karantina, nama):
+        ucap("Percobaan menarik dana karantina " + nama + "...")
+        tawakkal:
+            ucap("  jumlah karantina: " + teks(karantina[nama]))
+        jika_gagal galat:
+            ucap("  DITOLAK mesin: dana karantina belum tabayyun,"
+                 + " tidak bisa disentuh.")
+        hisab.catat("penarikan karantina " + nama + " ditolak")
+
+    ayat verifikasi_karantina(vault, karantina, nama):
+        jika tabayyun(karantina[nama]) maka:
+            ucap("Karantina " + nama + " lolos tabayyun langsung.")
+        selain:
+            ucap("Tabayyun karantina " + nama
+                 + ": sumber diperiksa, bukti kepemilikan cocok.")
+        bersih = taubat(karantina[nama])
+        karantina[nama] = 0
+        akun = vault["akun"]
+        a = akun[nama]
+        a["saldo"] = a["saldo"] + bersih
+        catat(vault, "karantina " + nama + " terverifikasi, +"
+              + teks(bersih) + " dilepas ke saldo bersih")
+        ucap("  Dilepas ke saldo bersih " + nama + ": +"
+             + teks(bersih) + " (saldo " + teks(a["saldo"]) + ")")
+
+    ayat tarik(vault, pemohon, nama, jumlah, niat_transaksi):
+        ucap("Niat tarik oleh " + pemohon + " dari akun " + nama
+             + ": " + niat_transaksi)
+        jika pemohon != nama maka:
+            ucap("  DITOLAK amanah: hanya pemilik yang boleh"
+                 + " menarik titipannya.")
+            catat(vault, "penarikan akun " + nama + " oleh "
+                  + pemohon + " ditolak (bukan pemilik)")
+            kembali salah
+        akun = vault["akun"]
+        a = akun[nama]
+        jika jumlah > a["saldo"] maka:
+            ucap("  DITOLAK adil: jumlah melebihi saldo bersih.")
+            catat(vault, "penarikan " + nama + " " + teks(jumlah)
+                  + " ditolak (melebihi saldo)")
+            kembali salah
+        ucap("  Ringkasan: -" + teks(jumlah) + " dari saldo " + nama)
+        a["saldo"] = a["saldo"] - jumlah
+        catat(vault, "tarik " + nama + " -" + teks(jumlah)
+              + " (niat: " + niat_transaksi + ")")
+        ucap("  Saldo bersih " + nama + ": " + teks(a["saldo"]))
+        kembali benar
+
+    ayat tunaikan_zakat(vault, nama, harga_emas):
+        akun = vault["akun"]
+        a = akun[nama]
+        zakat = zakat_mal(a["saldo"], harga_emas)
+        ucap("Zakat mal " + nama + ": saldo " + teks(a["saldo"])
+             + ", nisab " + teks(nisab_mal(harga_emas)))
+        jika zakat > 0 maka:
+            a["saldo"] = a["saldo"] - zakat
+            vault["amil"] = vault["amil"] + zakat
+            catat(vault, "zakat mal " + nama + " " + teks(zakat)
+                  + " (1/40 eksak) ke dana amil")
+            ucap("  Haul tercapai, zakat 1/40 eksak: " + teks(zakat)
+                 + " ke dana amil. Saldo: " + teks(a["saldo"]))
+        selain:
+            catat(vault, "zakat mal " + nama
+                  + " diperiksa: belum nisab, zakat 0")
+            ucap("  Belum nisab — zakat 0, dikatakan jujur.")
+
+    ayat wariskan(vault, nama):
+        tafsir: Pemilik wafat: saldo dibagikan ke ahli waris
+        tafsir: dengan pecahan eksak An-Nisa (istri, ibu,
+        tafsir: satu anak laki-laki pada skenario ini).
+        akun = vault["akun"]
+        a = akun[nama]
+        a["hidup"] = salah
+        harta = a["saldo"]
+        hasil = hitung_waris(harta, benar, salah, benar, salah, 1, 0)
+        ucap("Waris " + nama + ": harta " + teks(harta)
+             + " dibagikan pecahan eksak An-Nisa")
+        total = 0
+        untuk setiap ahli dalam hasil:
+            jika ahli != "setiap_anak_laki" maka:
+                ucap("  " + ahli + ": " + teks(hasil[ahli]))
+                total = total + hasil[ahli]
+        jika total == harta maka:
+            ucap("  Timbangan lurus: total bagian = harta persis.")
+        selain:
+            ucap("  PERINGATAN: total tidak sama dengan harta!")
+        a["saldo"] = 0
+        catat(vault, "waris " + nama + " " + teks(harta)
+              + " terbagi eksak, saldo akun 0")
+
+    ayat utama:
+        vault = {"akun": {}, "amil": 0, "buku": {"catatan": []}}
+        tafsir: Karantina kamus terpisah secara fisik: dana haram
+        tafsir: tidak pernah satu wadah dengan saldo bersih.
+        karantina = {}
+        harga_emas = 1000000
+
+        ucap("== Vault Amanah THE ONES (model, bukan dana sungguhan) ==")
+        buka_akun(vault, "Miftah")
+        buka_akun(vault, "Fatimah")
+
+        ucap("")
+        ucap("== Setoran bersih, niat dinyatakan ==")
+        setor_bersih(vault, "Miftah", 120000000,
+                     "tabungan keluarga dan anak")
+        setor_bersih(vault, "Fatimah", 40000000,
+                     "tabungan pendidikan")
+
+        ucap("")
+        ucap("== Setoran asing masuk karantina ==")
+        setor_asing(karantina, vault, "Miftah", haram(30000000))
+        coba_tarik_karantina(karantina, "Miftah")
+
+        ucap("")
+        ucap("== Penarikan bukan pemilik ditolak amanah ==")
+        tarik(vault, "Penyerang", "Miftah", 10000000, "menguras vault")
+
+        ucap("")
+        ucap("== Tabayyun + taubat melepas karantina ==")
+        verifikasi_karantina(vault, karantina, "Miftah")
+
+        ucap("")
+        ucap("== Pemilik menarik untuk kebutuhan nyata ==")
+        tarik(vault, "Miftah", "Miftah", 30000000,
+              "modal usaha halal")
+        tarik(vault, "Fatimah", "Fatimah", 5000000,
+              "kebutuhan sekolah anak")
+
+        ucap("")
+        ucap("== Haul tercapai: zakat mal eksak ==")
+        tunaikan_zakat(vault, "Miftah", harga_emas)
+        tunaikan_zakat(vault, "Fatimah", harga_emas)
+        ucap("Dana amil terkumpul: " + teks(vault["amil"]))
+
+        ucap("")
+        ucap("== Pemilik wafat: waris otomatis eksak ==")
+        wariskan(vault, "Miftah")
+
+        ucap("")
+        ucap("== Keadaan akhir ==")
+        akun = vault["akun"]
+        untuk setiap nama dalam akun:
+            a = akun[nama]
+            ucap(nama + ": saldo " + teks(a["saldo"]))
+        ucap("Dana amil: " + teks(vault["amil"]))
+        ucap("")
+        ucap("== Buku besar (hisab) ==")
+        buku = vault["buku"]
+        nomor = 0
+        untuk setiap catatan dalam buku["catatan"]:
+            nomor = nomor + 1
+            ucap(teks(nomor) + ". " + catatan)

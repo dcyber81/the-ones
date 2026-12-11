@@ -104,6 +104,8 @@ docs/belajar.md     tutorial pemula & anak-anak Muslim
 docs/keamanan-kontrak.md  desain halal/haram untuk keamanan smart contract
 docs/self-hosting.md  bootstrap dengan jujur + peta jalan kemandirian
 docs/bukti.md       yang terbukti + cara membuktikannya (bash bukti.sh)
+kripto/             vault amanah kripto: model .ones + referensi Solidity
+docs/kripto.md      prinsip THE ONES di sistem kripto
 bukti.sh            bukti yang bisa dijalankan: invarian + self-host berlapis dua
 tests/run_tests.py  suite penuh: contoh, galat, self-host, properti (82 pemeriksaan)
 tests/test_properti.py  1.740 kasus acak ber-seed, invarian prinsip ditegakkan
