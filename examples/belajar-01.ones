@@ -1,0 +1,16 @@
+bismillah
+niat: "belajar program pertama: menyapa dan menyimpan nama"
+
+tafsir: Pelajaran 1 — ucap() menampilkan teks ke layar.
+tafsir: Variabel menyimpan nilai; amanah menyimpan titipan yang
+tafsir: tidak boleh diubah lagi.
+surah BelajarSatu:
+    ayat utama:
+        ucap("Assalamualaikum!")
+        nama = "Fatimah"
+        ucap("Namaku " + nama)
+        umur = 10
+        ucap("Umurku " + teks(umur) + " tahun")
+        amanah cita_cita = "hafizah dan programmer"
+        ucap("Cita-citaku: " + cita_cita)
+        hisab.catat("pelajaran 1 selesai")

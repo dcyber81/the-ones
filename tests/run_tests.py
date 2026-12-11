@@ -54,6 +54,14 @@ harapan = {
                      "Nikmat: rezeki hari ini"],
     "amanah.ones": ["Kiriman belum terverifikasi", "Pesan aman:",
                     "Tertangkap tawakkal:", "=== HISAB ==="],
+    "belajar-01.ones": ["Assalamualaikum!", "Namaku Fatimah",
+                        "Cita-citaku: hafizah dan programmer"],
+    "belajar-02.ones": ["MasyaAllah, hafalanmu sudah 7 surah!",
+                        "Subhanallah", "- Al-Fatihah"],
+    "belajar-03.ones": ["Kabar belum terverifikasi",
+                        "Temanku ada 3: Aisyah, Maryam, Khadijah"],
+    "impor-utama.ones": ["Assalamualaikum, Miftah!",
+                         "Assalamualaikum, para pembelajar THE ONES!"],
 }
 for nama_file, potongan in harapan.items():
     kode, keluar, galat = jalankan_file(ROOT / "examples" / nama_file)
@@ -116,6 +124,67 @@ kode, keluar, galat = jalankan_sumber(
 cek("tawakkal menangkap galat, program lanjut",
     kode == 0 and "tertangkap:" in keluar and "program lanjut" in keluar,
     f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
+
+print("== Program kerja ==")
+kode, keluar, galat = jalankan_file(ROOT / "kerja" / "audit-minerva.ones")
+cek("audit-minerva.ones berjalan (exit 0)", kode == 0, galat.strip())
+for p in ["Target: Minerva", "Checklist: 6 dari 7 lolos",
+          "1. P1 origin spoof", "Klaim luar belum terverifikasi",
+          "=== HISAB ==="]:
+    cek(f"audit-minerva.ones memuat {p!r}", p in keluar)
+
+print("== Fitur v0.2 ==")
+kode, keluar, galat = jalankan_sumber(
+    'bismillah\nniat: "uji daftar dan teks"\nsurah Uji:\n'
+    '    ayat utama:\n'
+    '        d = tambah([1, 2], 3)\n'
+    '        ucap(panjang(d))\n'
+    '        ucap(gabung(pisah("a,b,c", ","), "-"))\n'
+    '        ucap(huruf_besar(rapikan("  salam  ")))\n'
+    '        ucap(ganti("halo dunia", "dunia", "THE ONES"))\n'
+    '        ucap(potong("Assalamualaikum", 0, 5))\n'
+    '        jika mengandung(d, 2) dan mengandung("tabayyun", "bay") maka:\n'
+    '            ucap("mengandung ok")\n')
+cek("daftar/teks v0.2 (tambah/pisah/gabung/potong/ganti/mengandung)",
+    kode == 0 and "3" in keluar and "a-b-c" in keluar
+    and "SALAM" in keluar and "halo THE ONES" in keluar
+    and "Assal" in keluar and "mengandung ok" in keluar,
+    f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
+
+# impor + baca_berkas butuh berkas sungguhan di direktori yang sama
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "modul.ones").write_text(
+        'bismillah\nniat: "modul uji"\nsurah Modul:\n'
+        '    ayat ganda(n):\n        kembali n * 2\n'
+        '    ayat utama:\n        ucap("utama modul tidak boleh jalan")\n',
+        encoding="utf-8")
+    (tmp / "data.txt").write_text("isi <berkas> luar", encoding="utf-8")
+    (tmp / "utama.ones").write_text(
+        'bismillah\nniat: "uji impor dan baca berkas"\nsurah Utama:\n'
+        '    impor "modul.ones"\n'
+        '    ayat utama:\n'
+        '        ucap(ganda(21))\n'
+        '        isi = baca_berkas("data.txt")\n'
+        '        jika tabayyun(isi) maka:\n'
+        '            ucap("SALAH: berkas luar harus haram")\n'
+        '        selain:\n'
+        '            ucap(taubat(isi))\n',
+        encoding="utf-8")
+    kode, keluar, galat = jalankan_file(tmp / "utama.ones")
+    cek("impor antar-surah + baca_berkas haram lalu taubat",
+        kode == 0 and "42" in keluar and "isi berkas luar" in keluar
+        and "utama modul tidak boleh jalan" not in keluar
+        and "SALAH" not in keluar,
+        f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
+
+kode, keluar, galat = jalankan_sumber(
+    'bismillah\nniat: "uji impor berputar"\nsurah Uji:\n'
+    '    impor "tidak-ada.ones"\n'
+    '    ayat utama:\n        ucap("hai")\n')
+cek("impor berkas tidak ada ditolak",
+    kode != 0 and "mengimpor" in galat,
+    f"exit={kode} stderr={galat.strip()!r}")
 
 print(f"\nHasil: {lolos} lolos, {gagal} gagal")
 sys.exit(1 if gagal else 0)

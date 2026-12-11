@@ -1,0 +1,109 @@
+# Metode Compare THE ONES
+
+Gagasan Miftah (2026-12-11): *"THE ONES gagasannya kan sempurna di sistem, nah kita
+kompare ke kerjaan kita untuk nyari bugnya."*
+
+THE ONES adalah sistem yang sempurna. Sistem apa pun yang kita audit dibandingkan
+terhadapnya, prinsip demi prinsip. **Setiap selisih (gap) antara perilaku target dan
+prinsip adalah kandidat bug.** Severity dinilai dari mudaratnya: seberapa besar hak
+orang yang hilang, dana yang macet, atau kepercayaan yang dikhianati.
+
+Ini bukan checklist teknis biasa. Checklist bertanya "apakah ada bug kelas X?"
+Metode compare bertanya "di mana sistem ini menyimpang dari yang seharusnya?" —
+pertanyaan yang lebih dalam, dan menemukan bug yang tidak ada di checklist mana pun.
+
+## Prinsip ideal → pertanyaan audit
+
+### 1. NIAT — tujuan dinyatakan
+Program/sistem menyatakan untuk apa ia ada dan untuk apa setiap aksi dilakukan,
+sebelum aksi berjalan.
+- Apakah user tahu persis apa yang akan terjadi sebelum menyetujui?
+- Apakah ada aksi yang berjalan tanpa tujuan yang dinyatakan (auto-connect,
+  auto-sign, default yang meng-opt-in user diam-diam)?
+
+### 2. BISMILLAH — awal yang sah
+Setiap proses dimulai dengan cara yang benar dan terverifikasi: identitas,
+asal-usul, dan izin jelas di pintu masuk.
+- Apakah asal permintaan diverifikasi (origin, pengirim, rantai)?
+- Apakah ada jalur masuk yang melewati pintu resmi?
+
+### 3. TABAYYUN — verifikasi sebelum percaya (Al-Hujurat: 6)
+Tidak ada input, klaim, atau data yang dipercaya sebelum dicek.
+- Data dari halaman/API/RPC/metadata: dicek atau ditelan mentah?
+- Tanda tangan/bukti: mengikat ke pemiliknya, atau cuma konsisten dengan dirinya?
+- Update/download: diverifikasi ke kunci yang dipin, atau percaya host?
+
+### 4. AMANAH — titipan dijaga, izin ditegakkan (An-Nisa: 58)
+Dana, kunci, data, dan izin yang dititipkan dijaga persis sesuai batasnya.
+- Izin yang diberikan (view-only, spend limit, device key) ditegakkan di kode,
+  atau cuma label di UI?
+- Titipan bisa hilang/macet karena kegagalan proses (rotasi, payout, escrow)?
+- Pencabutan izin benar-benar mencabut, termasuk turunan-turunannya?
+
+### 5. KEJUJURAN — tampilan = kenyataan
+Apa yang ditampilkan sistem adalah apa yang sebenarnya terjadi/ditandatangani.
+- Yang ditampilkan untuk disetujui = yang dieksekusi? (displayed ≠ signed)
+- Label "verified/signed/aman" sesuai bukti, atau klaim kosong?
+- Status (pending/sukses/gagal) jujur, atau sukses semu?
+
+### 6. ADIL — timbangan lurus, angka benar (Ar-Rahman: 7-9)
+Setiap angka, pembagian, dan klaim kuantitatif benar dan bisa diverifikasi.
+- Supply, backing, fee, reward, quote: cocok dengan kenyataan on-chain?
+- Pembulatan merugikan siapa? Kredit diberikan ke yang berhak?
+- Formula yang dipublikasikan menghasilkan angka yang masuk akal?
+
+### 7. HISAB — semua tercatat, bisa diaudit (Al-Isra: 14)
+Setiap aksi penting meninggalkan catatan yang lengkap dan tidak bisa dihapus diam-diam.
+- Aksi admin/operator tercatat? Event kontrak lengkap?
+- Riwayat user utuh, atau ada yang hilang/tertimpa?
+- Log mencatat tanpa membocorkan rahasia?
+
+### 8. LAA TUFSIDU — tidak merusak, tidak mengambil hak orang (Al-Baqarah: 11)
+Satu pihak tidak bisa merusak sistem atau mengambil hak pihak lain.
+- Griefing: biaya kecil penyerang → kerugian besar korban?
+- Kredit/reward bisa dicuri dari yang berhak?
+- Sumber daya bersama (pool, kuota, indexer) bisa dihabiskan sepihak?
+
+### 9. SABAR / ISTIQAMAH — konsisten sepanjang waktu
+Sistem berperilaku sama benarnya di hari pertama dan hari keseribu:
+kedaluwarsa, restart, reorg, dan waktu tidak mengubah kebenaran.
+- State selamat dari restart/reorg/crash?
+- Yang kedaluwarsa benar-benar berhenti? Yang dicabut tidak bangkit lagi?
+- Konsistensi antar komponen/versi terjaga?
+
+### 10. TAWAKKAL — kegagalan ditangani anggun
+Setelah ikhtiar, kegagalan tidak menghancurkan: ada jalan pulang, retry yang
+waras, dan keadaan akhir yang jelas.
+- Error → terminal state yang jelas, atau macet selamanya?
+- Retry dibatasi dan idempotent, atau membakar sumber daya tanpa akhir?
+- Kegagalan parsial meninggalkan state konsisten?
+
+### 11. SYURA — keputusan tidak sepihak tersembunyi (Asy-Syura: 38)
+Kuasa mengubah aturan dinyatakan terbuka; tidak ada kuasa tersembunyi yang
+bertentangan dengan klaim publik.
+- Siapa bisa pause/ubah fee/ubah cap/sweep — sesuai klaim desentralisasi?
+- Perubahan parameter ada pemberitahuan/timelock?
+- "2-of-3" itu tiga pihak atau satu operator tiga kunci?
+
+## Cara menjalankan
+
+1. **Inventaris permukaan**: wallet, kontrak, node, relayer, indexer, website, docs.
+2. **Untuk tiap prinsip**, tuliskan perilaku idealnya dalam satu kalimat yang bisa diuji.
+3. **Diff**: baca kode/perilaku target, tandai setiap penyimpangan. Satu gap = satu kandidat.
+4. **Nilai mudaratnya**: dana hilang > dana macet > hak diambil > angka bohong >
+   catatan hilang. Itu urutan severity-nya.
+5. **Buktikan lokal** (tabayyun atas temuan sendiri): PoC dieksekusi, bukan diduga.
+6. **Laporkan privat** (amanah): gap disampaikan ke pemilik sistem, bukan dieksploitasi.
+
+## Kenapa metode ini menemukan yang checklist lewatkan
+
+Checklist mencari pola bug yang sudah dikenal. Metode compare mencari
+**pengkhianatan terhadap janji sistem itu sendiri** — izin view-only yang tidak
+ditegakkan, label "signed" tanpa tanda tangan, formula verify yang negatif.
+Bug-bug itu tidak punya nama di katalog CWE, tapi mudaratnya nyata, dan program
+bug bounty membayar mudarat, bukan nama.
+
+Validasi retroaktif pada Minerva: lihat
+`~/workspace/bug-bounty/minerva/theones-compare-2026-12-11.md` — seluruh antrean
+temuan gelombang 2–8 terpetakan ke prinsip, dan perburuan gap baru per prinsip
+menambah kandidat yang belum ada di antrean.

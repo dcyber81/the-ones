@@ -1,0 +1,61 @@
+bismillah
+niat: "audit bug bounty yang halal: tabayyun dulu, amanah dijaga, hisab tercatat"
+
+tafsir: Alur kerja audit kami, ditulis sebagai program THE ONES.
+tafsir: Setiap temuan dari luar berstatus haram sampai diverifikasi
+tafsir: (tabayyun) dan dibersihkan (taubat) sebelum dilaporkan.
+surah AuditMinerva:
+    ayat utama:
+        amanah target = "Minerva (MRV) — direct bug bounty"
+        amanah dompet_payout: halal = "0xf92992f97aA4D2c59a9BA456d2ffa5ba7f72c98D"
+        ucap("Target: " + target)
+        ucap("Payout (Binance Agentic Wallet): " + dompet_payout)
+        hisab.catat("niat dan target ditetapkan, payout terkunci sebagai amanah")
+
+        ucap("")
+        ucap("== Checklist tabayyun sebelum laporan dikirim ==")
+        checklist = [
+            ["baca aturan program & scope", benar],
+            ["riset referensi dulu, jangan duga-duga", benar],
+            ["PoC dieksekusi lokal, bukan cuma teori", benar],
+            ["tidak menyerang mainnet (laa tufsidu fil ardh)", benar],
+            ["severity jujur, timbangan lurus", benar],
+            ["laporan privat lewat advisory, bukan publik", benar],
+            ["cek duplikat sebelum submit", salah]
+        ]
+        lolos = 0
+        ulangi item dalam checklist:
+            jika item[1] maka:
+                ucap("[x] " + item[0])
+                lolos = lolos + 1
+            selain:
+                ucap("[ ] " + item[0] + "  <- belum, jangan submit dulu")
+        ucap("Checklist: " + teks(lolos) + " dari " + teks(panjang(checklist)) + " lolos")
+        hisab.catat("checklist tabayyun diperiksa: " + teks(lolos) + "/" + teks(panjang(checklist)))
+
+        ucap("")
+        ucap("== Antrean temuan (urutan filing) ==")
+        antrean = ["P1 origin spoof", "A1 nested execute", "P2 device key",
+                   "D1 precompile panic", "C1 relayer freeze", "L4-1 trailing calldata"]
+        nomor = 1
+        ulangi temuan dalam antrean:
+            ucap(teks(nomor) + ". " + temuan)
+            nomor = nomor + 1
+        hisab.catat("antrean " + teks(panjang(antrean)) + " temuan siap, urutan nilai tertinggi dulu")
+
+        ucap("")
+        ucap("== Data temuan dari luar: haram sampai bersih ==")
+        laporan_mentah = haram("<klaim hunter lain> P1 katanya duplikat")
+        jika tabayyun(laporan_mentah) maka:
+            ucap(laporan_mentah)
+        selain:
+            ucap("Klaim luar belum terverifikasi — tidak dipercaya, tidak disebar.")
+        bersih = taubat(laporan_mentah)
+        amanah catatan: halal = bersih
+        ucap("Setelah taubat, boleh dicatat: " + catatan)
+        hisab.catat("klaim luar diverifikasi dan dibersihkan sebelum dicatat")
+
+        ucap("")
+        ucap("Sabar menunggu kuota advisory; pantauan jalan, antrean dijaga.")
+        ucap("Ikhtiar maksimal, lalu tawakkal.")
+        hisab.catat("audit selesai, hasil diserahkan setelah ikhtiar")

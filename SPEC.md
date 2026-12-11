@@ -1,4 +1,4 @@
-# Spesifikasi Bahasa THE ONES — v0.1
+# Spesifikasi Bahasa THE ONES — v0.2
 
 **Penggagas:** Miftahul Amin (Miftah), 11 Desember 2026.
 **Status:** draf hidup — interpreter referensi `theones.py` (Python, stdlib saja).
@@ -139,10 +139,37 @@ Jalan keluarnya selalu sama: verifikasi (`tabayyun`), lalu bersihkan
 | `taubat(x)`        | sanitasi data haram → halal                             |
 | `halal(x)`/`haram(x)` | tandai status nilai                                  |
 | `masukan(prompt)`  | baca masukan pengguna (hasil haram)                     |
+| `baca_berkas(jalur)` | baca berkas teks relatif thd. program (hasil haram)   |
 | `panjang(x)`       | panjang teks/daftar                                     |
 | `teks(x)`          | ubah nilai menjadi teks                                 |
 | `angka(x)`         | ubah nilai menjadi angka                                |
+| `tambah(daftar, nilai)` | daftar baru dengan nilai di akhir (asli utuh)      |
+| `potong(x, awal[, akhir])` | irisan teks/daftar                           |
+| `pisah(teks[, pemisah])` | teks → daftar                                   |
+| `gabung(daftar[, pemisah])` | daftar → teks                                |
+| `huruf_besar(x)` / `huruf_kecil(x)` | ubah kapitalisasi teks             |
+| `rapikan(x)`       | buang spasi awal/akhir teks                             |
+| `ganti(teks, lama, baru)` | ganti bagian teks                                |
+| `mengandung(x, bagian)` | teks/daftar mengandung bagian → benar/salah        |
 | `hisab.catat(x)`   | tambah catatan audit; dicetak di akhir program          |
+
+Semua fungsi di atas meneruskan status haram: hasil operasi yang
+melibatkan data haram ikut berstatus haram.
+
+### Impor antar-surah (v0.2)
+
+```theones
+surah Utama:
+    impor "modul-salam.ones"
+    ayat utama:
+        ucap(salam("Miftah"))
+```
+
+`impor "berkas.ones"` (di dalam surah, jalur relatif terhadap program)
+memuat berkas THE ONES lain: ayat-ayatnya didaftarkan dan bisa dipanggil,
+pernyataan tingkat surahnya dijalankan, tetapi ayat `utama` modul tidak
+dipanggil. Impor berputar/berulang dan nama ayat yang bentrok ditolak.
+Lihat `examples/impor-utama.ones` + `examples/modul-salam.ones`.
 
 ## 9. Hisab — jejak audit
 
@@ -195,7 +222,7 @@ satu pernyataan pun berjalan.
 
 `bismillah` `niat` `surah` `ayat` `jika` `maka` `selain` `ulangi` `kali`
 `selama` `dalam` `amanah` `kembali` `tawakkal` `jika_gagal` `berhenti`
-`lanjut` `benar` `salah` `dan` `atau` `tidak` `halal` `tafsir`
+`lanjut` `benar` `salah` `dan` `atau` `tidak` `halal` `tafsir` `impor`
 
 ## 14. Contoh program
 
@@ -205,3 +232,6 @@ Lihat folder `examples/`:
 - `waris.ones` — pembagian waris pecahan An-Nisa.
 - `refrain.ones` — pengulangan refrain Ar-Rahman atas daftar nikmat.
 - `amanah.ones` — data haram, tabayyun, taubat, tawakkal, hisab.
+- `belajar-01..03.ones` — pelajaran pemula (lihat `docs/belajar.md`).
+- `impor-utama.ones` + `modul-salam.ones` — impor antar-surah.
+- `../kerja/audit-minerva.ones` — alur kerja audit sungguhan.

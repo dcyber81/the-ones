@@ -1,0 +1,12 @@
+bismillah
+niat: "modul salam yang bisa diimpor surah lain"
+
+tafsir: Modul ini diimpor oleh impor-utama.ones. Ayat 'salam'
+tafsir: menjadi tersedia di program pengimpor; ayat 'utama'
+tafsir: di sini hanya berjalan bila berkas ini dijalankan sendiri.
+surah ModulSalam:
+    ayat salam(nama):
+        kembali "Assalamualaikum, " + nama + "!"
+    ayat utama:
+        ucap(salam("dunia"))
+        ucap("(modul dijalankan sendiri)")

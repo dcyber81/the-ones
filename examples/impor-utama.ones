@@ -1,0 +1,11 @@
+bismillah
+niat: "memakai ayat dari surah lain lewat impor"
+
+tafsir: impor memuat ayat-ayat dari berkas lain (relatif terhadap
+tafsir: program ini). Ayat 'utama' modul tidak ikut dipanggil.
+surah ImporUtama:
+    impor "modul-salam.ones"
+    ayat utama:
+        ucap(salam("Miftah"))
+        ucap(salam("para pembelajar THE ONES"))
+        hisab.catat("impor antar-surah berhasil")

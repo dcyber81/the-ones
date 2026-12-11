@@ -1,0 +1,22 @@
+bismillah
+niat: "belajar memilih dan mengulang: jika/maka dan ulangi"
+
+tafsir: Pelajaran 2 — jika/maka memilih jalan, ulangi mengulang.
+tafsir: Seperti dzikir: diulang dengan hitungan yang jelas.
+surah BelajarDua:
+    ayat utama:
+        hafalan = 7
+        jika hafalan >= 5 maka:
+            ucap("MasyaAllah, hafalanmu sudah " + teks(hafalan) + " surah!")
+        selain:
+            ucap("Terus semangat, sedikit demi sedikit jadi bukit.")
+
+        ucap("Dzikir pagi:")
+        ulangi 3 kali:
+            ucap("Subhanallah")
+
+        surah_hafal = ["Al-Fatihah", "Al-Ikhlas", "Al-Falaq", "An-Nas"]
+        ucap("Surah yang sudah hafal:")
+        ulangi nama_surah dalam surah_hafal:
+            ucap("- " + nama_surah)
+        hisab.catat("pelajaran 2 selesai")

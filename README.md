@@ -1,5 +1,10 @@
 # THE ONES — Bahasa Pemrograman Al-Qur'an
 
+![versi](https://img.shields.io/badge/versi-0.2.0-green)
+![lisensi](https://img.shields.io/badge/lisensi-MIT-blue)
+![python](https://img.shields.io/badge/python-3%20stdlib-yellow)
+![tes](https://img.shields.io/badge/tes-run__tests.py-brightgreen)
+
 **Penggagas: Miftahul Amin (Miftah)** — 11 Desember 2026.
 
 > Al-Qur'an adalah petunjuk bagi umat manusia sampai akhir zaman.
@@ -79,10 +84,17 @@ Refrain Ar-Rahman sebagai loop (`examples/refrain.ones`) mencetak
 
 ```
 theones.py          interpreter (lexer, parser, evaluator) — Python stdlib
-SPEC.md             spesifikasi bahasa v0.1
-examples/           sapa, waris, refrain, amanah (.ones)
-tests/run_tests.py  tes contoh + kasus galat (24 pemeriksaan)
+SPEC.md             spesifikasi bahasa v0.2
+examples/           sapa, waris, refrain, amanah, belajar-01..03, impor (.ones)
+kerja/              program kerja sungguhan (audit bug bounty) + penjelasannya
+docs/belajar.md     tutorial pemula & anak-anak Muslim
+docs/keamanan-kontrak.md  desain halal/haram untuk keamanan smart contract
+tests/run_tests.py  tes contoh + kasus galat + fitur v0.2
+CHANGELOG.md        hisab versi
 ```
+
+Baru belajar? Mulai dari [docs/belajar.md](docs/belajar.md).
+Mau berkontribusi? Baca [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Jalankan tes:
 
@@ -105,12 +117,16 @@ python3 tests/run_tests.py
 
 ## Roadmap
 
-- [ ] v0.2: `untuk setiap` yang lebih kaya, kamus (dictionary), impor antar-surah
+- [x] v0.1: interpreter, niat/bismillah wajib, halal/haram, amanah, hisab, tawakkal
+- [x] v0.2: impor antar-surah, `baca_berkas`, fungsi daftar/teks, tutorial belajar,
+      program kerja audit, desain keamanan kontrak
+- [ ] v0.3: kamus (dictionary), pemeriksa statis aliran halal/haram
 - [ ] Pesan galat dwibahasa (Indonesia/Inggris) dan mode `--tafsir` (jelaskan program)
 - [ ] REPL interaktif
 - [ ] Syntax highlighting (VS Code) dan formatter
 - [ ] Compiler ke Python/JavaScript agar program THE ONES jalan di mana-mana
 - [ ] Perpustakaan standar: `zakat`, `waris`, `kalender hijriah`
+- [ ] Transpiler subset kontrak → Solidity (lihat docs/keamanan-kontrak.md)
 
 ---
 

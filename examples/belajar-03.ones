@@ -1,0 +1,22 @@
+bismillah
+niat: "belajar amanah dan tabayyun: jangan percaya sebelum memeriksa"
+
+tafsir: Pelajaran 3 — kabar dari luar belum tentu benar.
+tafsir: Al-Hujurat ayat 6 mengajarkan tabayyun: periksa dulu.
+tafsir: Di THE ONES, data dari luar berstatus haram dan tidak
+tafsir: boleh diucapkan sebelum dibersihkan dengan taubat().
+surah BelajarTiga:
+    ayat utama:
+        kabar = haram("Katanya besok libur <belum tentu benar>")
+        jika tabayyun(kabar) maka:
+            ucap(kabar)
+        selain:
+            ucap("Kabar belum terverifikasi, jangan disebar dulu.")
+        bersih = taubat(kabar)
+        amanah catatan: halal = bersih
+        ucap("Setelah diperiksa dan dibersihkan: " + catatan)
+
+        daftar_teman = ["Aisyah", "Maryam"]
+        daftar_teman = tambah(daftar_teman, "Khadijah")
+        ucap("Temanku ada " + teks(panjang(daftar_teman)) + ": " + gabung(daftar_teman, ", "))
+        hisab.catat("pelajaran 3 selesai")

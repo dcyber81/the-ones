@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-THE ONES — interpreter v0.1
+THE ONES — interpreter v0.2
 
 Bahasa pemrograman berdasarkan Al-Qur'an, gagasan Miftahul Amin (Miftah).
 Al-Qur'an adalah petunjuk bagi umat manusia sampai akhir zaman;
@@ -13,8 +13,9 @@ Penggunaan:
 import ast
 import re
 import sys
+from pathlib import Path
 
-VERSI = "0.1.0"
+VERSI = "0.2.0"
 
 
 # ---------------------------------------------------------------------------
@@ -107,7 +108,7 @@ KATA_KUNCI = {
     "bismillah", "niat", "surah", "ayat", "jika", "maka", "selain",
     "ulangi", "kali", "selama", "dalam", "amanah", "kembali", "tawakkal",
     "jika_gagal", "berhenti", "lanjut", "benar", "salah", "dan", "atau",
-    "tidak", "halal", "tafsir",
+    "tidak", "halal", "tafsir", "impor",
 }
 
 _TOKEN_RE = re.compile(r"""
@@ -325,6 +326,17 @@ class Parser:
 
         if self.cocok_nama("tawakkal"):
             return self.parse_tawakkal()
+
+        if self.cocok_nama("impor"):
+            baris = self.ambil().baris
+            t_jalur = self.lihat()
+            if t_jalur.jenis != "TEKS":
+                raise GalatTheOnes(
+                    'Setelah \'impor\' diharapkan jalur berkas, mis. impor "modul.ones"',
+                    t_jalur.baris)
+            jalur = self.ambil().nilai
+            self.harap_newline()
+            return ("impor", baris, jalur)
 
         if self.cocok_nama("amanah"):
             baris = self.ambil().baris
@@ -602,10 +614,13 @@ class Lingkungan:
 
 
 class Interpreter:
-    def __init__(self):
+    def __init__(self, direktori="."):
         self.ayat = {}          # nama -> (parameter, isi, baris)
         self.hisab = []         # jejak audit
         self.global_env = Lingkungan()
+        # Direktori program yang sedang berjalan: acuan impor & baca_berkas.
+        self.direktori = Path(direktori)
+        self.diimpor = set()    # jalur absolut berkas yang sudah diimpor
 
     # -- program -------------------------------------------------------------
     def jalankan(self, program):
@@ -631,6 +646,46 @@ class Interpreter:
             for i, catatan in enumerate(self.hisab, start=1):
                 print(f"{i}. {catatan}")
 
+    def eksekusi_impor(self, jalur, baris):
+        """impor "modul.ones" — muat surah lain: ayat-ayatnya didaftarkan,
+        pernyataan tingkat surahnya dijalankan, ayat 'utama' modul TIDAK
+        dipanggil (itu titik masuk program utama saja). Impor berputar
+        dan nama ayat yang bentrok ditolak."""
+        if Path(jalur).is_absolute():
+            raise GalatTheOnes(
+                "Jalur impor harus relatif terhadap program", baris)
+        berkas = (self.direktori / jalur).resolve()
+        if str(berkas) in self.diimpor:
+            raise GalatTheOnes(
+                f"Impor berputar/berulang: {jalur}", baris)
+        try:
+            sumber = berkas.read_text(encoding="utf-8")
+        except OSError as galat:
+            raise GalatTheOnes(
+                f"Tidak bisa mengimpor {jalur}: {galat.strerror}", baris)
+        self.diimpor.add(str(berkas))
+        _, _, surah_list = Parser(lex(sumber)).parse_program()
+        for _, _, _, isi in surah_list:
+            for pernyataan in isi:
+                if pernyataan[0] == "ayat":
+                    _, baris_def, nama, parameter, badan = pernyataan
+                    if nama == "utama":
+                        continue  # utama milik program utama
+                    if nama in self.ayat:
+                        raise GalatTheOnes(
+                            f"Ayat '{nama}' dari impor {jalur} bentrok "
+                            "dengan ayat yang sudah ada", baris)
+                    self.ayat[nama] = (parameter, badan, baris_def)
+        direktori_lama = self.direktori
+        self.direktori = berkas.parent
+        try:
+            for _, _, _, isi in surah_list:
+                for pernyataan in isi:
+                    if pernyataan[0] != "ayat":
+                        self.eksekusi(pernyataan, self.global_env)
+        finally:
+            self.direktori = direktori_lama
+
     # -- pernyataan -----------------------------------------------------------
     def eksekusi_blok(self, blok, env):
         for pernyataan in blok:
@@ -642,6 +697,9 @@ class Interpreter:
 
         if jenis == "ayat":
             return  # sudah didaftarkan
+        if jenis == "impor":
+            self.eksekusi_impor(node[2], baris)
+            return
         if jenis == "tugas":
             _, _, nama, expr = node
             env.tetapkan(nama, self.nilai_expr(expr, env), baris)
@@ -847,6 +905,16 @@ class Interpreter:
             "teks": self.builtin_teks,
             "angka": self.builtin_angka,
             "masukan": self.builtin_masukan,
+            "baca_berkas": self.builtin_baca_berkas,
+            "tambah": self.builtin_tambah,
+            "potong": self.builtin_potong,
+            "pisah": self.builtin_pisah,
+            "gabung": self.builtin_gabung,
+            "huruf_besar": self.builtin_huruf_besar,
+            "huruf_kecil": self.builtin_huruf_kecil,
+            "rapikan": self.builtin_rapikan,
+            "ganti": self.builtin_ganti,
+            "mengandung": self.builtin_mengandung,
         }
         if nama in builtin:
             return builtin[nama](argumen, baris)
@@ -949,6 +1017,121 @@ class Interpreter:
             teks = ""
         return Nilai(teks, haram=True)
 
+    def builtin_baca_berkas(self, argumen, baris):
+        """Baca berkas teks (relatif terhadap program). Isinya data dari
+        luar: selalu haram sampai diverifikasi/dibersihkan."""
+        nilai = self._satu_argumen("baca_berkas", argumen, baris)
+        if not isinstance(nilai.isi, str):
+            raise GalatTheOnes("baca_berkas() membutuhkan jalur teks", baris)
+        if Path(nilai.isi).is_absolute():
+            raise GalatTheOnes(
+                "Jalur baca_berkas harus relatif terhadap program", baris)
+        try:
+            isi = (self.direktori / nilai.isi).read_text(encoding="utf-8")
+        except OSError as galat:
+            raise GalatTheOnes(
+                f"Tidak bisa membaca berkas {nilai.isi}: {galat.strerror}",
+                baris)
+        return Nilai(isi, haram=True)
+
+    # -- daftar & teks (v0.2) ---------------------------------------------------
+    def _daftar(self, nama, nilai, baris):
+        if not isinstance(nilai.isi, list):
+            raise GalatTheOnes(f"{nama}() membutuhkan daftar", baris)
+        return nilai
+
+    def _teks(self, nama, nilai, baris):
+        if not isinstance(nilai.isi, str):
+            raise GalatTheOnes(f"{nama}() membutuhkan teks", baris)
+        return nilai
+
+    def builtin_tambah(self, argumen, baris):
+        """tambah(daftar, nilai) -> daftar BARU (asli tidak diubah)."""
+        if len(argumen) != 2:
+            raise GalatTheOnes("tambah() membutuhkan tepat 2 argumen", baris)
+        daftar = self._daftar("tambah", argumen[0], baris)
+        nilai = argumen[1]
+        return Nilai(daftar.isi + [nilai],
+                     haram=daftar.haram or nilai.haram)
+
+    def builtin_potong(self, argumen, baris):
+        """potong(x, awal) / potong(x, awal, akhir) — irisan teks/daftar."""
+        if len(argumen) not in (2, 3):
+            raise GalatTheOnes("potong() membutuhkan 2 atau 3 argumen", baris)
+        wadah = argumen[0]
+        if not isinstance(wadah.isi, (str, list)):
+            raise GalatTheOnes("potong() hanya untuk teks/daftar", baris)
+        for batas in argumen[1:]:
+            if not isinstance(batas.isi, (int, float)):
+                raise GalatTheOnes("Batas potong() harus angka", baris)
+        awal = int(argumen[1].isi)
+        akhir = int(argumen[2].isi) if len(argumen) == 3 else None
+        return Nilai(wadah.isi[awal:akhir],
+                     haram=_gabung_haram(*argumen))
+
+    def builtin_pisah(self, argumen, baris):
+        """pisah(teks) / pisah(teks, pemisah) -> daftar teks."""
+        if len(argumen) not in (1, 2):
+            raise GalatTheOnes("pisah() membutuhkan 1 atau 2 argumen", baris)
+        teks = self._teks("pisah", argumen[0], baris)
+        pemisah = None
+        if len(argumen) == 2:
+            pemisah = self._teks("pisah", argumen[1], baris).isi
+        haram = _gabung_haram(*argumen)
+        bagian = teks.isi.split(pemisah) if pemisah else teks.isi.split()
+        return Nilai([Nilai(b, haram=haram) for b in bagian], haram=haram)
+
+    def builtin_gabung(self, argumen, baris):
+        """gabung(daftar) / gabung(daftar, pemisah) -> teks."""
+        if len(argumen) not in (1, 2):
+            raise GalatTheOnes("gabung() membutuhkan 1 atau 2 argumen", baris)
+        daftar = self._daftar("gabung", argumen[0], baris)
+        pemisah = ""
+        if len(argumen) == 2:
+            pemisah = self._teks("gabung", argumen[1], baris).isi
+        haram = _gabung_haram(*argumen, *daftar.isi)
+        return Nilai(pemisah.join(format_nilai(e) for e in daftar.isi),
+                     haram=haram)
+
+    def builtin_huruf_besar(self, argumen, baris):
+        nilai = self._teks("huruf_besar",
+                           self._satu_argumen("huruf_besar", argumen, baris),
+                           baris)
+        return Nilai(nilai.isi.upper(), haram=nilai.haram)
+
+    def builtin_huruf_kecil(self, argumen, baris):
+        nilai = self._teks("huruf_kecil",
+                           self._satu_argumen("huruf_kecil", argumen, baris),
+                           baris)
+        return Nilai(nilai.isi.lower(), haram=nilai.haram)
+
+    def builtin_rapikan(self, argumen, baris):
+        """rapikan(teks) — buang spasi di awal/akhir."""
+        nilai = self._teks("rapikan",
+                           self._satu_argumen("rapikan", argumen, baris),
+                           baris)
+        return Nilai(nilai.isi.strip(), haram=nilai.haram)
+
+    def builtin_ganti(self, argumen, baris):
+        """ganti(teks, lama, baru)."""
+        if len(argumen) != 3:
+            raise GalatTheOnes("ganti() membutuhkan tepat 3 argumen", baris)
+        teks, lama, baru = (self._teks("ganti", a, baris) for a in argumen)
+        return Nilai(teks.isi.replace(lama.isi, baru.isi),
+                     haram=_gabung_haram(*argumen))
+
+    def builtin_mengandung(self, argumen, baris):
+        """mengandung(teks, bagian) / mengandung(daftar, nilai) -> benar/salah."""
+        if len(argumen) != 2:
+            raise GalatTheOnes("mengandung() membutuhkan tepat 2 argumen", baris)
+        wadah, bagian = argumen
+        if isinstance(wadah.isi, str):
+            self._teks("mengandung", bagian, baris)
+            return Nilai(bagian.isi in wadah.isi)
+        if isinstance(wadah.isi, list):
+            return Nilai(any(e.isi == bagian.isi for e in wadah.isi))
+        raise GalatTheOnes("mengandung() hanya untuk teks/daftar", baris)
+
     def builtin_hisab_catat(self, argumen, baris):
         if len(argumen) != 1:
             raise GalatTheOnes("hisab.catat() membutuhkan tepat 1 argumen", baris)
@@ -965,10 +1148,10 @@ class Interpreter:
 # CLI
 # ---------------------------------------------------------------------------
 
-def jalankan_sumber(sumber):
+def jalankan_sumber(sumber, direktori="."):
     token = lex(sumber)
     program = Parser(token).parse_program()
-    Interpreter().jalankan(program)
+    Interpreter(direktori=direktori).jalankan(program)
 
 
 def main(argv):
@@ -986,7 +1169,7 @@ def main(argv):
               file=sys.stderr)
         return 1
     try:
-        jalankan_sumber(sumber)
+        jalankan_sumber(sumber, direktori=str(Path(argv[1]).resolve().parent))
     except GalatTheOnes as galat:
         print(f"Galat: {galat}", file=sys.stderr)
         return 1
