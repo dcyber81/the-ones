@@ -61,6 +61,13 @@ class GalatTheOnes(Exception):
         return "\n".join(baris_teks)
 
 
+class GalatBatas(GalatTheOnes):
+    """Galat batas eksekusi (langkah/rekursi): menghentikan program
+    dan TIDAK ditangkap tawakkal, supaya loop tak berujung tidak
+    bisa menyembunyikan dirinya di dalam blok tawakkal.
+    Lihat docs/spesifikasi-inti-1.0.md §5 dan §8."""
+
+
 class _Kembali(Exception):
     def __init__(self, nilai):
         self.nilai = nilai
@@ -829,6 +836,26 @@ class Interpreter:
                           else self.akar_program / "hisab.log")
         self._hisab_terakhir = self._baca_hash_terakhir()
         self._hisab_galat = None
+        # Batas eksekusi (spesifikasi inti §8): program yang melampaui
+        # batas berhenti dengan galat jelas, bukan hang/crash.
+        # THEONES_BATAS_LANGKAH / THEONES_BATAS_REKURSI, 0 = tanpa batas.
+        self._batas_langkah = self._batas_dari_env(
+            "THEONES_BATAS_LANGKAH", 100_000_000)
+        self._batas_rekursi = self._batas_dari_env(
+            "THEONES_BATAS_REKURSI", 10_000)
+        self._langkah = 0
+        self._kedalaman_ayat = 0
+
+    @staticmethod
+    def _batas_dari_env(nama, bawaan):
+        mentah = os.environ.get(nama)
+        if mentah is None:
+            return bawaan
+        try:
+            nilai = int(mentah)
+        except ValueError:
+            return bawaan
+        return nilai if nilai > 0 else None
 
     # -- sandbox berkas -------------------------------------------------------
     def _jalur_aman(self, jalur, baris, untuk_tulis=False):
@@ -987,9 +1014,24 @@ class Interpreter:
         for pernyataan in blok:
             self.eksekusi(pernyataan, env)
 
+    def _hitung_langkah(self, baris):
+        self._langkah += 1
+        if (self._batas_langkah is not None
+                and self._langkah > self._batas_langkah):
+            raise GalatBatas(
+                f"Batas langkah eksekusi terlampaui "
+                f"({self._batas_langkah} pernyataan); program "
+                "dihentikan agar tidak berjalan tanpa akhir", baris,
+                inggris="Execution step limit exceeded; program "
+                        "stopped to avoid running forever",
+                petunjuk="Periksa loop yang tidak pernah berhenti; "
+                         "batas dapat diatur lewat "
+                         "THEONES_BATAS_LANGKAH")
+
     def eksekusi(self, node, env):
         jenis = node[0]
         baris = node[1]
+        self._hitung_langkah(baris)
 
         if jenis == "ayat":
             # Ayat sebagai nilai (closure): ikat namanya di lingkungan
@@ -1085,6 +1127,7 @@ class Interpreter:
             if not isinstance(jumlah.isi, (int, float)):
                 raise GalatTheOnes("'ulangi ... kali' membutuhkan angka", baris)
             for _ in range(int(jumlah.isi)):
+                self._hitung_langkah(baris)
                 try:
                     self.eksekusi_blok(blok, env)
                 except _Berhenti:
@@ -1095,6 +1138,7 @@ class Interpreter:
         if jenis == "ulangi_selama":
             _, _, kondisi, blok = node
             while kebenaran(self.nilai_expr(kondisi, env)):
+                self._hitung_langkah(baris)
                 try:
                     self.eksekusi_blok(blok, env)
                 except _Berhenti:
@@ -1121,6 +1165,7 @@ class Interpreter:
                     inggris="'untuk setiap ... dalam ...' (for each) "
                             "needs a list, dictionary, or text")
             for elemen in elemen_list:
+                self._hitung_langkah(baris)
                 env.tetapkan(nama, elemen, baris)
                 try:
                     self.eksekusi_blok(blok, env)
@@ -1140,6 +1185,10 @@ class Interpreter:
             _, _, isi, nama_galat, penangan = node
             try:
                 self.eksekusi_blok(isi, env)
+            except GalatBatas:
+                # Batas langkah/rekursi menghentikan program;
+                # tawakkal tidak boleh menyembunyikannya.
+                raise
             except GalatTheOnes as galat:
                 if penangan is not None:
                     if nama_galat:
@@ -1407,10 +1456,23 @@ class Interpreter:
         env = Lingkungan(induk=closure.env)
         for nama_param, nilai in zip(closure.parameter, argumen):
             env.variabel[nama_param] = (nilai, False)
+        self._kedalaman_ayat += 1
         try:
+            if (self._batas_rekursi is not None
+                    and self._kedalaman_ayat > self._batas_rekursi):
+                raise GalatBatas(
+                    f"Rekursi ayat terlalu dalam (batas "
+                    f"{self._batas_rekursi} panggilan bersarang); "
+                    "program dihentikan", baris or closure.baris,
+                    inggris="Ayat recursion too deep; program stopped",
+                    petunjuk="Periksa ayat yang memanggil dirinya "
+                             "tanpa syarat berhenti; batas dapat "
+                             "diatur lewat THEONES_BATAS_REKURSI")
             self.eksekusi_blok(closure.badan, env)
         except _Kembali as kembali:
             return kembali.nilai
+        finally:
+            self._kedalaman_ayat -= 1
         return Nilai(None)
 
     def panggil_ayat(self, nama, argumen, baris):
