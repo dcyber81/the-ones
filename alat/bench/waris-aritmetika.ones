@@ -1,0 +1,20 @@
+bismillah
+niat: "benchmark aritmetika waris"
+
+tafsir: Beban benchmark alat/benchmark.py: pembagian waris yang
+tafsir: sama dengan examples/waris.ones (istri 1/8, ibu 1/6,
+tafsir: anak sisa — QS. An-Nisa 4:11-12, skenario ada anak;
+tafsir: contoh hitung, bukan fatwa) diulang 2.000 kali supaya
+tafsir: aritmetika pecahan eksaknya terukur, bukan startup-nya.
+tafsir: 20.000 kali terukur 130-139 detik di self-host/VM.
+surah WarisAritmetika:
+    ayat utama:
+        amanah harta = 120000000
+        total = 0
+        ulangi 2000 kali:
+            istri = harta * 1 / 8
+            ibu = harta * 1 / 6
+            anak = harta - istri - ibu
+            total = total + istri + ibu + anak
+        ucap(teks(total))
+        hisab.catat("waris selesai")

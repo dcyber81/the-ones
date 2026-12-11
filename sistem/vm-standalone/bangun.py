@@ -33,7 +33,7 @@ TUJUAN = DIREKTORI_INI / "theones-vm"
 # Blok terakhir theones.py yang diganti perekat CLI standalone di bawah.
 PENJAGA_MAIN_RUNTIME = (
     '\nif __name__ == "__main__":\n'
-    "    sys.exit(main(sys.argv))\n"
+    "    main_cli()\n"
 )
 
 # Perekat CLI yang ditempel di ekor theones-vm. Ia memakai nama-nama dari

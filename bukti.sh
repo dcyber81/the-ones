@@ -18,8 +18,11 @@ echo "--- jalan langsung ---"
 echo "$langsung"
 echo "--- berlapis dua (THE ONES -> THE ONES -> sapa) ---"
 echo "$berlapis"
-if [ "$langsung" = "$berlapis" ]; then
-    echo "LOLOS — output sama persis. Bahasa ini menulis dirinya sendiri."
+# Normalisasi: sufiks hisab [timestamp #hash] hanya dicetak jalur
+# langsung; isi program + catatan hisabnya yang harus sama persis.
+norm() { sed -E 's/ \[[0-9T:+-]+ #[0-9a-f]+\]$//'; }
+if [ "$(echo "$langsung" | norm)" = "$(echo "$berlapis" | norm)" ]; then
+    echo "LOLOS — output sama persis (selain sufiks waktu/hash hisab). Bahasa ini menulis dirinya sendiri."
 else
     echo "GAGAL — output berbeda."
     exit 1

@@ -43,6 +43,13 @@ dependensi): pencetak pertama yang menjalankan interpreter itu.
 python3 theones.py examples/sapa.ones
 ```
 
+Atau pasang sebagai perintah `theones` (Python 3, tanpa dependensi):
+
+```bash
+pip install -e .
+theones examples/sapa.ones
+```
+
 Atau lewat interpreter THE ONES sendiri:
 
 ```bash
@@ -102,6 +109,8 @@ Refrain Ar-Rahman sebagai loop (`examples/refrain.ones`) mencetak
 
 ```
 theones.py          runtime bootstrap (Python stdlib) — pencetak pertama
+pyproject.toml      kemasan pip: pip install -e . -> perintah theones
+Makefile            make tes | make bukti | make format-cek | make bersih
 SPEC.md             spesifikasi bahasa v0.3
 pustaka/            pustaka standar .ones: matematika, teks, zakat, waris
                     (termasuk 'aul/radd/saudara), muamalah, ibadah, hijriah
@@ -123,6 +132,7 @@ docs/sari-alquran.md  peta sari Al-Qur'an per ranah → fitur/pustaka/contoh
 docs/hadits.md      fungsi hadits: implementasi contoh resmi + sanad/tabayyun
 docs/ilmuwan.md     perintah ilmu Al-Qur'an + metode ilmuwan Muslim → THE ONES
 docs/keterbatasan.md  batas jujur: yang sudah diperbaiki, yang belum terbukti
+docs/performa.md      benchmark nyata empat jalur + biaya aturan eksplisit
 kripto/             vault amanah kripto: model .ones, compiler EVM langsung
                     (tanpa Solidity); AmanahVault.sol hanya jembatan/referensi
                     pembanding, bukan jalur utama dan bukan untuk dana nyata

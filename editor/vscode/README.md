@@ -64,7 +64,18 @@ Lalu buka repo THE ONES sebagai workspace, atau set
 `theones.lsp.serverPath` ke `editor/lsp.py` di repo, supaya LSP
 ketemu servernya.
 
-## Cara 2 — paket .vsix dengan vsce
+## Cara 2 — paket .vsix (tanpa npm)
+
+`bangun-vsix.py` menulis .vsix langsung dengan Python 3 pustaka
+standar (format yang sama dengan hasil `vsce package`), jadi Node/npm
+tidak diperlukan:
+
+```sh
+python3 editor/vscode/bangun-vsix.py   # menghasilkan editor/vscode/theones-0.2.0.vsix
+code --install-extension editor/vscode/theones-0.2.0.vsix
+```
+
+Alternatif dengan vsce bila Node sudah ada:
 
 ```sh
 cd editor/vscode
@@ -92,6 +103,7 @@ sudah mengenali berkas `.ones`, dan LSP langsung jalan karena
   menyediakan diagnostik, hover, serta completion.
 - `syntaxes/theones.tmLanguage.json` — grammar TextMate.
 - `language-configuration.json` — komentar, kurung, indentasi, lipatan.
+- `bangun-vsix.py` — pembangun paket `.vsix` Python murni (tanpa npm).
 - `../lsp.py` — server LSP-nya (di luar folder ekstensi ini).
 
 Menjalankan program tetap lewat interpreter:

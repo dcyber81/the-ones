@@ -76,9 +76,13 @@ Sebagian sudah dijawab, sebagian masih benar:
   keluarannya identik dengan interpreter (selain sufiks
   waktu/hash hisab). Angka di biner adalah pecahan eksak
   (`struct Pecahan`), jadi 1/8 tetap eksak di kode mesin.
-- **Masih:** subset itu kecil dan disengaja (satu `ayat utama`,
-  tanpa kamus/kelas/impor/closure/jaringan/berkas; teks statis;
-  hisab native tanpa rantai hash; batas di
+- **Subset native diperluas:** daftar angka/teks, kamus sederhana
+  berkunci teks, dan fungsi pengguna rekursif (termasuk rekursi
+  bersama) kini terkompilasi; `fib(20)` native identik dengan
+  interpreter (`tests/test_ke_c.py` 56 pemeriksaan).
+- **Masih:** subset itu tetap disengaja terbatas (tanpa
+  kelas/impor/closure/jaringan/berkas/tawakkal; kontainer homogen
+  saja; hisab native tanpa rantai hash; batas di
   `sistem/ke-c/README.md`). Di luar subset, program tetap butuh
   runtime bootstrap `theones.py` (**Python 3**), dan compiler-nya
   sendiri masih berjalan di atas Python. Kemandirian runtime
@@ -219,3 +223,37 @@ mengklaim sebaliknya.
 | Audit keamanan independen | **Belum** — bukti internal saja, jangan pakai dana nyata |
 | Metafora vs fikih | Diakui: model program, bukan fatwa |
 | Komunitas/dokumentasi operasional | Masih awal; belum terbukti adopsi |
+
+## 4. Gelombang hardening berikutnya (fuzz, performa, packaging)
+
+Menjawab kritik lanjutan poin per poin:
+
+- **Fuzzing** — `tests/test_fuzz.py`: 5.555 sumber acak ber-seed
+  (sup token, mutasi program sah, generator valid-ish) × 3 API
+  (interpreter, analisis, tafsir) = 16.665 panggilan, 0
+  crash/hang. Probe awal menemukan dan memperbaiki crash nyata:
+  RecursionError sarang dalam, struktur berputar, ledakan
+  eksponensial teks/daftar/angka (kini batas ukuran nilai),
+  literal raksasa, inf/nan, kunci kamus tak-hashable,
+  `berhenti`/`lanjut` menembus batas ayat, jalur NUL, UTF-8
+  rusak, dan hang eksponensial di pemeriksa statis. Tetap bukan
+  jaminan bebas bug: fuzz ber-seed di Linux, bukan audit
+  independen atau review banyak kontributor.
+- **Performa terukur, bukan diklaim** — `alat/benchmark.py` +
+  `docs/performa.md`: angka nyata empat jalur (bootstrap,
+  self-host, VM, native C). Self-host/VM 40–60× lebih lambat
+  dari bootstrap pada beban hitung (dua lapis penafsiran);
+  native ±1–2 ms tapi startup-dominated. Aturan eksplisit
+  (niat/amanah/taint/hisab/pecahan eksak) memang berbiaya;
+  bahasa ini tidak mengklaim performa komputasi umum setara
+  bahasa mainstream.
+- **Packaging** — `pyproject.toml` (`pip install -e .` memberi
+  perintah `theones`), `Makefile` (tes/bukti/format-cek/
+  benchmark/bersih), dan pembangun `.vsix` murni Python
+  (`editor/vscode/bangun-vsix.py`, tanpa npm). Belum di
+  Marketplace/PyPI; instalasi non-editable belum menyertakan
+  `alat/` sehingga `--tafsir` butuh checkout.
+- **Tetap belum:** audit keamanan independen (vault kripto/EVM
+  tetap eksperimen, jangan dana nyata), kode mesin native
+  bahasa penuh, adopsi komunitas. Fikih/waris/zakat tetap model
+  belajar, bukan fatwa.

@@ -30,8 +30,10 @@ terus disesuaikan — checklist ini alat ukur selisihnya.
   berkas mandiri; compiler EVM langsung tanpa Solidity (lokal).
 - [ ] **Sebagian** — Bootstrap Python belum pensiun: mesin tujuan
   masih butuh Python 3. Compiler subset belum menelan inti bahasa.
-- [ ] **Belum** — Kode mesin native untuk bahasa penuh; benchmark
-  performa resmi; manajemen memori terukur (GC sendiri).
+- [x] **Benchmark performa resmi** — `alat/benchmark.py` +
+  `docs/performa.md` (angka nyata empat jalur).
+- [ ] **Belum** — Kode mesin native untuk bahasa penuh;
+  manajemen memori terukur (GC sendiri).
 
 ## 3. Pengujian menyeluruh & audit keamanan
 

@@ -18,9 +18,11 @@ lewat pola `tests/test_*.py`).
 | Kemampuan | bootstrap `theones.py` | self-host `selfhost/theones.ones` | VM `sistem/vm-standalone` | native `sistem/ke-c` |
 |---|---|---|---|---|
 | Bahasa inti (jika/ulangi/ayat/pecahan eksak) | ya | ya | subset compiler | subset compiler |
+| Ayat pengguna rekursif (parameter/kembali) | ya | ya | subset compiler | ya (jenis disimpulkan, tanpa closure) |
+| Daftar angka/teks (indeks, `panjang`, `tambah`) | ya | ya | tidak | ya (homogen, tanpa bersarang) |
 | `amanah` beku + alias ditolak | ya | ya (penanda beku pada nilai) | amanah variabel | amanah variabel |
 | Gerbang taint `tabayyun(x, pemeriksa)` + `taubat` | ya | ya | opcode HARAM/TAUBAT/TABAYYUN | tabayyun amanah teks |
-| Kamus, `untuk setiap`, impor pustaka | ya | ya | tidak | tidak |
+| Kamus, `untuk setiap`, impor pustaka | ya | ya | tidak | kamus kunci teks nilai homogen + `untuk setiap` daftar/kamus; impor tidak |
 | Closure menangkap variabel | ya | ya | tidak | tidak |
 | Kelas, jaringan, berkas | ya (v0.5) | sebagian | tidak | tidak |
 | Hisab | rantai hash + timestamp | dicetak, tanpa rantai | entri VM + program | dicetak, tanpa rantai |

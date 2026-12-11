@@ -241,6 +241,15 @@ class Penjelas:
 def jelaskan(sumber, nama_berkas="(sumber)"):
     """Kembalikan penjelasan program sebagai teks. Tidak menjalankan
     apa pun."""
+    try:
+        return _jelaskan(sumber, nama_berkas)
+    except RecursionError:
+        raise GalatTheOnes(
+            "Program terlalu dalam bersarang untuk dijelaskan",
+            inggris="Program nested too deeply to explain")
+
+
+def _jelaskan(sumber, nama_berkas="(sumber)"):
     program = Parser(lex(sumber)).parse_program()
     _, niat, surah_list = program
     penjelas = Penjelas()
@@ -286,6 +295,11 @@ def jelaskan(sumber, nama_berkas="(sumber)"):
 
 
 def main(argv):
+    for aliran in (sys.stdout, sys.stderr):
+        try:
+            aliran.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print(__doc__.strip())
         return 0 if len(argv) == 2 else 2

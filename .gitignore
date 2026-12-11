@@ -3,3 +3,8 @@ __pycache__/
 hisab.log
 program-native
 program-native.c
+# Artefak kemasan (pip / VS Code) — dibangun ulang, tidak disimpan.
+*.egg-info/
+build/
+dist/
+*.vsix

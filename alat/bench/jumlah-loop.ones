@@ -1,0 +1,16 @@
+bismillah
+niat: "benchmark jumlah loop"
+
+tafsir: Beban benchmark alat/benchmark.py: jumlah 1..5.000 dengan
+tafsir: ulangi selama. Ukuran dipilih supaya jalur terlambat
+tafsir: (self-host/VM) selesai dalam belasan detik; 50.000
+tafsir: terukur 145-170 detik di kedua jalur itu.
+surah JumlahLoop:
+    ayat utama:
+        total = 0
+        i = 1
+        ulangi selama i <= 5000:
+            total = total + i
+            i = i + 1
+        ucap(teks(total))
+        hisab.catat("loop selesai")

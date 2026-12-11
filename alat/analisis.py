@@ -144,8 +144,15 @@ def _siapkan_sumber(sumber, berkas, temuan):
     return "\n".join(baris_list) + "\n", peta
 
 
+# Anggaran kunjungan node analisis. Tanpa ini, ulangi bersarang
+# dianalisis dua putaran per tingkat -> waktu eksponensial
+# (2^kedalaman) dan analisis hang pada program yang sah.
+BATAS_LANGKAH_ANALISIS = 200_000
+
+
 class Penganalisis:
     def __init__(self, berkas, peta_baris):
+        self._langkah = 0
         self.berkas = berkas
         self.peta = peta_baris
         self.temuan = []
@@ -206,7 +213,15 @@ class Penganalisis:
             self.lapor(baris, "amanah",
                        f"'{nama}' adalah amanah dan tidak boleh {cara}")
 
+    def _hitung_langkah(self):
+        self._langkah += 1
+        if self._langkah > BATAS_LANGKAH_ANALISIS:
+            raise GalatTheOnes(
+                "analisis dihentikan: program terlalu besar/"
+                "bersarang untuk dianalisis statis")
+
     def analisis_pernyataan(self, node, env, amanah):
+        self._hitung_langkah()
         jenis, baris = node[0], node[1]
 
         if jenis == "ayat":
@@ -325,6 +340,7 @@ class Penganalisis:
 
     # -- ekspresi: kembalikan True bila hasilnya haram ----------------------
     def taint_expr(self, node, env, amanah):
+        self._hitung_langkah()
         jenis = node[0]
         if jenis in ("angka", "teks", "benar"):
             return False
@@ -445,6 +461,11 @@ def analisis_sumber(sumber, berkas="(sumber)"):
     sintesis, peta = _siapkan_sumber(sumber, berkas, temuan)
     try:
         program = Parser(lex(sintesis)).parse_program()
+    except RecursionError:
+        temuan.append(Temuan(
+            berkas, None, "sintaks",
+            "program terlalu dalam bersarang"))
+        return temuan
     except GalatTheOnes as galat:
         baris = galat.baris
         if baris and 1 <= baris <= len(peta) and peta[baris - 1]:
@@ -452,13 +473,28 @@ def analisis_sumber(sumber, berkas="(sumber)"):
         temuan.append(Temuan(berkas, baris, "sintaks", galat.pesan))
         return temuan
     penganalisis = Penganalisis(berkas, peta)
-    penganalisis.analisis_program(program)
+    try:
+        penganalisis.analisis_program(program)
+    except GalatTheOnes as galat:
+        # Anggaran analisis terlampaui: laporkan sebagai temuan,
+        # bukan hang/traceback.
+        temuan.append(Temuan(berkas, galat.baris, "batas",
+                             galat.pesan))
+    except RecursionError:
+        temuan.append(Temuan(
+            berkas, None, "batas",
+            "program terlalu dalam bersarang untuk dianalisis"))
     temuan.extend(penganalisis.temuan)
     temuan.sort(key=lambda t: (t.baris or 0, t.kode))
     return temuan
 
 
 def main(argv):
+    for aliran in (sys.stdout, sys.stderr):
+        try:
+            aliran.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
     args = argv[1:]
     if not args or args[0] in ("-h", "--help"):
         print(__doc__.strip(), file=sys.stderr if not args else sys.stdout)

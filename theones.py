@@ -27,6 +27,7 @@ import http.client
 import io
 import ipaddress
 import json
+import math
 import os
 import difflib
 import re
@@ -36,10 +37,19 @@ import sys
 import threading
 import time
 import urllib.parse
+import warnings
 from fractions import Fraction
 from pathlib import Path
 
 VERSI = "0.4.0"
+
+# Batas ukuran nilai: batas langkah saja tidak cukup, karena satu
+# pernyataan bisa menggandakan teks/daftar/angka berulang kali
+# (x = x + x di dalam loop) sampai memori habis. Nilai yang
+# melampaui batas ini dihentikan dengan GalatBatas, bukan OOM/hang.
+BATAS_TEKS = 10_000_000       # karakter teks / hasil format
+BATAS_DAFTAR = 2_000_000      # elemen daftar
+BATAS_BIT_ANGKA = 1_000_000   # bit bilangan bulat/pecahan eksak
 
 
 # ---------------------------------------------------------------------------
@@ -151,23 +161,42 @@ class KamusBeku(dict):
         update = _tolak
 
 
-def _bekukan(nilai):
+def _bekukan(nilai, _memo=None):
     """Salinan mendalam yang beku dari sebuah Nilai (untuk amanah):
-    daftar/kamus bersarang ikut beku; aslinya tidak ikut membeku."""
+    daftar/kamus bersarang ikut beku; aslinya tidak ikut membeku.
+    Sadar siklus (x[0] = x): memo id -> salinan beku, supaya struktur
+    berputar dibekukan apa adanya, bukan rekursi tanpa akhir."""
     isi = nilai.isi
+    if _memo is None:
+        _memo = {}
+    if isinstance(isi, (list, dict, ObjekNilai)):
+        if id(isi) in _memo:
+            isi = _memo[id(isi)]
+            return Nilai(isi, haram=nilai.haram,
+                         terverifikasi=nilai.terverifikasi,
+                         luar=nilai.luar)
     if isinstance(isi, ObjekNilai):
         # Objek amanah: salinan dengan semua medan beku mendalam dan
         # penulisan medan ditolak; objek aslinya tidak ikut membeku.
-        isi = ObjekNilai(
-            isi.kelas,
-            {k: _bekukan(v) for k, v in isi.medan.items()},
-            beku=True)
+        beku = ObjekNilai(isi.kelas, {}, beku=True)
+        _memo[id(isi)] = beku
+        beku.medan.update(
+            {k: _bekukan(v, _memo) for k, v in isi.medan.items()})
+        isi = beku
     elif isinstance(isi, list):
-        isi = DaftarBeku(_bekukan(e) if isinstance(e, Nilai)
-                         else Nilai(e) for e in isi)
+        beku = DaftarBeku()
+        _memo[id(isi)] = beku
+        list.extend(beku, (_bekukan(e, _memo)
+                           if isinstance(e, Nilai) else Nilai(e)
+                           for e in isi))
+        isi = beku
     elif isinstance(isi, dict):
-        isi = KamusBeku({k: _bekukan(v) if isinstance(v, Nilai)
-                         else Nilai(v) for k, v in isi.items()})
+        beku = KamusBeku()
+        _memo[id(isi)] = beku
+        dict.update(beku, {k: _bekukan(v, _memo)
+                           if isinstance(v, Nilai) else Nilai(v)
+                           for k, v in isi.items()})
+        isi = beku
     return Nilai(isi, haram=nilai.haram,
                  terverifikasi=nilai.terverifikasi, luar=nilai.luar)
 
@@ -228,8 +257,38 @@ def _gabung_haram(*nilai):
     return any(isinstance(n, Nilai) and n.haram for n in nilai)
 
 
-def format_nilai(nilai):
-    """Format nilai untuk ucap()."""
+def _teks_bilangan_bulat(n):
+    try:
+        return str(n)
+    except ValueError:
+        # Batas digit konversi int<->teks Python (4300 digit):
+        # tampilkan sebagai galat anggun, bukan traceback.
+        raise GalatTheOnes(
+            "Angka terlalu besar untuk ditampilkan sebagai teks",
+            inggris="Number too large to display as text",
+            petunjuk="Periksa perhitungan yang menghasilkan angka "
+                     "dengan ribuan digit")
+
+
+def format_nilai(nilai, _terlihat=None, _anggaran=None):
+    """Format nilai untuk ucap(). Sadar siklus (struktur berputar
+    ditampilkan '[...]'/'{...}' seperti repr Python) dan beranggaran
+    total BATAS_TEKS karakter, supaya memformat nilai raksasa tidak
+    meledakkan memori."""
+    if _terlihat is None:
+        _terlihat = set()
+    if _anggaran is None:
+        _anggaran = [BATAS_TEKS]
+
+    def pakai(teks):
+        _anggaran[0] -= len(teks)
+        if _anggaran[0] < 0:
+            raise GalatBatas(
+                "Nilai terlalu besar untuk ditampilkan "
+                f"(melebihi {BATAS_TEKS} karakter)",
+                inggris="Value too large to display")
+        return teks
+
     isi = nilai.isi if isinstance(nilai, Nilai) else nilai
     if isi is True:
         return "benar"
@@ -238,32 +297,52 @@ def format_nilai(nilai):
     if isi is None:
         return "kosong"
     if isinstance(isi, float) and isi.is_integer():
-        return str(int(isi))
+        return pakai(_teks_bilangan_bulat(int(isi)))
     if isinstance(isi, Fraction):
         # Pecahan eksak: 1/8 tetap "1/8", yang utuh tampil sebagai bilangan.
         if isi.denominator == 1:
-            return str(isi.numerator)
-        return f"{isi.numerator}/{isi.denominator}"
-    if isinstance(isi, list):
-        return "[" + ", ".join(format_nilai(x) for x in isi) + "]"
-    if isinstance(isi, dict):
-        pasangan = ", ".join(
-            f"{kunci!r}: {format_nilai(nilai)}" if isinstance(kunci, str)
-            else f"{kunci}: {format_nilai(nilai)}"
-            for kunci, nilai in isi.items())
-        return "{" + pasangan + "}"
-    if isinstance(isi, ObjekNilai):
-        bagian = ", ".join(
-            f"{nama}={format_nilai(isi.medan[nama])}"
-            for nama, _ in isi.kelas.medan)
-        return f"{isi.kelas.nama}({bagian})"
+            return pakai(_teks_bilangan_bulat(isi.numerator))
+        return pakai(_teks_bilangan_bulat(isi.numerator) + "/"
+                     + _teks_bilangan_bulat(isi.denominator))
+    if isinstance(isi, int):
+        return pakai(_teks_bilangan_bulat(isi))
+    if isinstance(isi, str):
+        return pakai(isi)
+    if isinstance(isi, (list, dict, ObjekNilai)):
+        if id(isi) in _terlihat:
+            if isinstance(isi, list):
+                return "[...]"
+            if isinstance(isi, dict):
+                return "{...}"
+            return f"{isi.kelas.nama}(...)"
+        _terlihat.add(id(isi))
+        try:
+            if isinstance(isi, list):
+                return "[" + ", ".join(
+                    format_nilai(x, _terlihat, _anggaran)
+                    for x in isi) + "]"
+            if isinstance(isi, dict):
+                pasangan = ", ".join(
+                    f"{pakai(repr(kunci))}: "
+                    f"{format_nilai(v, _terlihat, _anggaran)}"
+                    if isinstance(kunci, str)
+                    else f"{pakai(format_nilai(kunci, _terlihat, _anggaran))}: "
+                         f"{format_nilai(v, _terlihat, _anggaran)}"
+                    for kunci, v in isi.items())
+                return "{" + pasangan + "}"
+            bagian = ", ".join(
+                f"{nama}={format_nilai(isi.medan[nama], _terlihat, _anggaran)}"
+                for nama, _ in isi.kelas.medan)
+            return f"{isi.kelas.nama}({bagian})"
+        finally:
+            _terlihat.discard(id(isi))
     if isinstance(isi, KelasNilai):
         return f"<kelas {isi.nama}>"
     if isinstance(isi, MetodeTerikat):
         return f"<metode {isi.objek.isi.kelas.nama}.{isi.ayat.nama}>"
     if isinstance(isi, AyatNilai):
         return f"<ayat {isi.nama}>"
-    return str(isi)
+    return pakai(str(isi))
 
 
 def kebenaran(nilai):
@@ -275,6 +354,24 @@ def kebenaran(nilai):
     if isinstance(isi, (str, list, dict)) and len(isi) == 0:
         return False
     return True
+
+
+def _ke_bilangan_bulat(isi, baris, pesan):
+    """int(isi) yang anggun: inf/nan adalah galat THE ONES, bukan
+    OverflowError/ValueError Python."""
+    if isinstance(isi, float) and not math.isfinite(isi):
+        raise GalatTheOnes(pesan, baris,
+                           inggris="A finite number is required here")
+    return int(isi)
+
+
+def _bit_angka(isi):
+    if isinstance(isi, Fraction):
+        return (isi.numerator.bit_length()
+                + isi.denominator.bit_length())
+    if isinstance(isi, int):
+        return isi.bit_length()
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -362,11 +459,25 @@ def lex(sumber):
             if jenis == "spasi":
                 continue
             if jenis == "angka":
-                nilai = float(teks) if "." in teks else int(teks)
+                if "." in teks:
+                    nilai = float(teks)
+                else:
+                    try:
+                        nilai = int(teks)
+                    except ValueError:
+                        raise GalatTheOnes(
+                            "Angka terlalu panjang (ribuan digit); "
+                            "ditolak", nomor,
+                            inggris="Number literal too long")
                 token.append(Token("ANGKA", nilai, nomor))
             elif jenis == "teks":
                 try:
-                    nilai = ast.literal_eval(teks)
+                    # Escape tak dikenal (mis. "\ ") bukan urusan
+                    # pengguna program: jangan bocorkan SyntaxWarning
+                    # Python ke stderr.
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore", SyntaxWarning)
+                        nilai = ast.literal_eval(teks)
                 except (ValueError, SyntaxError):
                     raise GalatTheOnes("Teks (string) tidak valid", nomor)
                 token.append(Token("TEKS", nilai, nomor))
@@ -1028,6 +1139,8 @@ class Interpreter:
     def _jalur_aman(self, jalur, baris, untuk_tulis=False):
         """Selesaikan jalur relatif thd. direktori berjalan dan tolak
         yang keluar dari sandbox (../, symlink keluar, absolut)."""
+        if "\x00" in jalur:
+            raise GalatTheOnes("Jalur berkas tidak valid", baris)
         if Path(jalur).is_absolute():
             raise GalatTheOnes(
                 "Jalur berkas harus relatif terhadap program", baris,
@@ -1064,7 +1177,8 @@ class Interpreter:
     @staticmethod
     def _hash_hisab(sebelum, waktu, catatan):
         return hashlib.sha256(
-            f"{sebelum}|{waktu}|{catatan}".encode("utf-8")).hexdigest()
+            f"{sebelum}|{waktu}|{catatan}".encode(
+                "utf-8", "surrogatepass")).hexdigest()
 
     def _tanda_hisab(self, kepala_rantai):
         """HMAC-SHA256 atas kepala rantai (hash entri ini, yang
@@ -1087,8 +1201,9 @@ class Interpreter:
         try:
             with open(self.hisab_log, "a", encoding="utf-8") as f:
                 f.write(json.dumps(entri, ensure_ascii=False) + "\n")
-        except OSError as galat:
-            self._hisab_galat = galat.strerror
+        except (OSError, UnicodeEncodeError) as galat:
+            self._hisab_galat = getattr(galat, "strerror", None) \
+                or "catatan tidak bisa ditulis sebagai UTF-8"
 
     def _verifikasi_hisab(self):
         """Periksa rantai hash log hisab persisten: benar bila utuh.
@@ -1141,6 +1256,16 @@ class Interpreter:
             # Panggil ayat utama bila ada.
             if "utama" in self.ayat:
                 self.panggil_ayat("utama", [], None)
+        except _Kembali:
+            raise GalatTheOnes(
+                "'kembali' hanya boleh di dalam ayat",
+                inggris="'kembali' (return) is only allowed "
+                        "inside an ayat")
+        except (_Berhenti, _Lanjut):
+            raise GalatTheOnes(
+                "'berhenti'/'lanjut' hanya boleh di dalam perulangan",
+                inggris="'berhenti'/'lanjut' are only allowed "
+                        "inside a loop")
         finally:
             # Hisab selalu tercatat dan dicetak — termasuk saat program
             # gagal di tengah jalan. Catatan tidak ikut hilang bersama
@@ -1162,6 +1287,8 @@ class Interpreter:
         # Impor adalah KODE yang dipilih penulis program (seperti
         # impor pustaka ../pustaka/...), bukan data: jalurnya cukup
         # relatif. Sandbox berlaku untuk baca/tulis DATA berkas.
+        if "\x00" in jalur:
+            raise GalatTheOnes("Jalur impor tidak valid", baris)
         if Path(jalur).is_absolute():
             raise GalatTheOnes(
                 "Jalur impor harus relatif terhadap program", baris)
@@ -1171,6 +1298,10 @@ class Interpreter:
                 f"Impor berputar/berulang: {jalur}", baris)
         try:
             sumber = berkas.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            raise GalatTheOnes(
+                f"Tidak bisa mengimpor {jalur}: bukan teks UTF-8 "
+                "yang sah", baris)
         except OSError as galat:
             raise GalatTheOnes(
                 f"Tidak bisa mengimpor {jalur}: {galat.strerror}", baris)
@@ -1195,6 +1326,10 @@ class Interpreter:
                     if pernyataan[0] == "ayat" and pernyataan[2] == "utama":
                         continue
                     self.eksekusi(pernyataan, self.global_env)
+        except (_Kembali, _Berhenti, _Lanjut):
+            raise GalatTheOnes(
+                "'kembali'/'berhenti'/'lanjut' di tingkat surah "
+                f"modul impor {jalur} tidak boleh", baris)
         finally:
             self.direktori = direktori_lama
 
@@ -1323,8 +1458,11 @@ class Interpreter:
             if isinstance(wadah.isi, list):
                 if not isinstance(kunci.isi, (int, float)):
                     raise GalatTheOnes("Indeks daftar harus angka", baris)
+                indeks = _ke_bilangan_bulat(
+                    kunci.isi, baris,
+                    "Indeks daftar harus angka hingga")
                 try:
-                    wadah.isi[int(kunci.isi)] = nilai
+                    wadah.isi[indeks] = nilai
                 except IndexError:
                     raise GalatTheOnes(
                         "Indeks di luar jangkauan daftar", baris,
@@ -1365,7 +1503,9 @@ class Interpreter:
             jumlah = self.nilai_expr(jumlah_expr, env)
             if not isinstance(jumlah.isi, (int, float)):
                 raise GalatTheOnes("'ulangi ... kali' membutuhkan angka", baris)
-            for _ in range(int(jumlah.isi)):
+            for _ in range(_ke_bilangan_bulat(
+                    jumlah.isi, baris,
+                    "'ulangi ... kali' membutuhkan angka hingga")):
                 self._hitung_langkah(baris)
                 try:
                     self.eksekusi_blok(blok, env)
@@ -1523,7 +1663,12 @@ class Interpreter:
             wadah = self.nilai_expr(wadah_node, env)
             indeks = self.nilai_expr(indeks_node, env)
             if isinstance(wadah.isi, dict):
-                if indeks.isi not in wadah.isi:
+                try:
+                    ada_kunci = indeks.isi in wadah.isi
+                except TypeError:
+                    raise GalatTheOnes(
+                        "Kunci kamus harus teks atau angka", baris)
+                if not ada_kunci:
                     mirip = []
                     if isinstance(indeks.isi, str):
                         mirip = difflib.get_close_matches(
@@ -1551,7 +1696,8 @@ class Interpreter:
             if not isinstance(indeks.isi, (int, float)):
                 raise GalatTheOnes("Indeks harus angka", baris)
             try:
-                elemen = wadah.isi[int(indeks.isi)]
+                elemen = wadah.isi[_ke_bilangan_bulat(
+                    indeks.isi, baris, "Indeks harus angka hingga")]
             except IndexError:
                 raise GalatTheOnes(
                     "Indeks di luar jangkauan", baris,
@@ -1599,14 +1745,34 @@ class Interpreter:
         a, b = kiri.isi, kanan.isi
         haram = kiri.haram or kanan.haram
         if op == "+" and (isinstance(a, str) or isinstance(b, str)):
-            return _turunan(format_nilai(kiri) + format_nilai(kanan), kiri, kanan)
+            teks_kiri = format_nilai(kiri)
+            teks_kanan = format_nilai(kanan)
+            if len(teks_kiri) + len(teks_kanan) > BATAS_TEKS:
+                raise GalatBatas(
+                    "Teks hasil penggabungan terlalu besar "
+                    f"(melebihi {BATAS_TEKS} karakter)", baris,
+                    inggris="Concatenated text too large")
+            return _turunan(teks_kiri + teks_kanan, kiri, kanan)
         if op == "+" and isinstance(a, list) and isinstance(b, list):
+            if len(a) + len(b) > BATAS_DAFTAR:
+                raise GalatBatas(
+                    "Daftar hasil penggabungan terlalu besar "
+                    f"(melebihi {BATAS_DAFTAR} elemen)", baris,
+                    inggris="Concatenated list too large")
             return _turunan(list(a) + list(b), kiri, kanan)
         if not isinstance(a, (int, float, Fraction)) or \
                 not isinstance(b, (int, float, Fraction)):
             raise GalatTheOnes(
                 f"Operator '{op}' membutuhkan angka", baris,
                 inggris=f"Operator '{op}' needs numbers")
+        if op == "*" and _bit_angka(a) + _bit_angka(b) \
+                > BATAS_BIT_ANGKA:
+            # Periksa SEBELUM mengalikan: perkalian angka raksasa
+            # yang berulang (x = x * x) tidak boleh menghabiskan
+            # waktu/memori sebelum batas langkah sempat bekerja.
+            raise GalatBatas(
+                "Angka hasil perkalian terlalu besar", baris,
+                inggris="Multiplication result too large")
         try:
             if op == "/" and isinstance(a, (int, Fraction)) and \
                     isinstance(b, (int, Fraction)):
@@ -1632,6 +1798,14 @@ class Interpreter:
                 "Pembagian dengan nol", baris,
                 inggris="Division by zero",
                 petunjuk="Periksa penyebutnya; nol tidak bisa jadi pembagi")
+        except OverflowError:
+            raise GalatTheOnes(
+                "Angka terlalu besar untuk dihitung", baris,
+                inggris="Number too large to compute")
+        if _bit_angka(hasil) > BATAS_BIT_ANGKA:
+            raise GalatBatas(
+                "Angka hasil perhitungan terlalu besar", baris,
+                inggris="Computed number too large")
         return _turunan(hasil, kiri, kanan)
 
     # -- pemanggilan -----------------------------------------------------------
@@ -1768,6 +1942,13 @@ class Interpreter:
             self.eksekusi_blok(closure.badan, env)
         except _Kembali as kembali:
             return kembali.nilai
+        except (_Berhenti, _Lanjut):
+            raise GalatTheOnes(
+                "'berhenti'/'lanjut' hanya boleh di dalam "
+                "perulangan di ayat yang sama",
+                baris or closure.baris,
+                inggris="'berhenti'/'lanjut' are only allowed "
+                        "inside a loop in the same ayat")
         finally:
             self._kedalaman_ayat -= 1
         return Nilai(None)
@@ -1797,7 +1978,13 @@ class Interpreter:
                     inggris="Unverified (haram) data may not be spoken; "
                             "verify with tabayyun() and clean with "
                             "taubat() first")
-        print(" ".join(format_nilai(n) for n in argumen))
+        bagian = [format_nilai(n) for n in argumen]
+        if sum(len(b) for b in bagian) > BATAS_TEKS:
+            raise GalatBatas(
+                "Yang diucapkan terlalu besar "
+                f"(melebihi {BATAS_TEKS} karakter)", baris,
+                inggris="Output too large")
+        print(" ".join(bagian))
         return Nilai(None)
 
     def builtin_tabayyun(self, argumen, baris):
@@ -1869,27 +2056,45 @@ class Interpreter:
                         "tabayyun(x, pemeriksa)")
         return Nilai(self._bersihkan(nilai.isi, konteks), haram=False)
 
-    def _bersihkan(self, isi, konteks="teks"):
+    def _bersihkan(self, isi, konteks="teks", _memo=None):
+        # Sadar siklus seperti _bekukan: struktur berputar
+        # dibersihkan apa adanya, bukan rekursi tanpa akhir.
+        if _memo is None:
+            _memo = {}
+        if isinstance(isi, (list, dict, ObjekNilai)):
+            if id(isi) in _memo:
+                return _memo[id(isi)]
         if isinstance(isi, ObjekNilai):
             # Objek hasil taubat: salinan dengan medan dibersihkan
             # satu per satu; status amanah/beku dipertahankan.
             deklarasi = dict(isi.kelas.medan)
-            medan = {}
+            bersih_objek = ObjekNilai(isi.kelas, {}, beku=isi.beku)
+            _memo[id(isi)] = bersih_objek
             for k, v in isi.medan.items():
-                bersih = Nilai(self._bersihkan(v.isi, konteks),
-                               haram=False)
-                medan[k] = _bekukan(bersih) if deklarasi.get(k) \
-                    else bersih
-            return ObjekNilai(isi.kelas, medan, beku=isi.beku)
+                bersih = Nilai(
+                    self._bersihkan(v.isi, konteks, _memo),
+                    haram=False)
+                bersih_objek.medan[k] = (
+                    _bekukan(bersih) if deklarasi.get(k) else bersih)
+            return bersih_objek
         if isinstance(isi, str):
             return self._sanitasi_teks(isi, konteks)
         if isinstance(isi, list):
-            return [Nilai(self._bersihkan(e.isi, konteks), haram=False)
-                    if isinstance(e, Nilai) else e for e in isi]
+            hasil = []
+            _memo[id(isi)] = hasil
+            hasil.extend(
+                Nilai(self._bersihkan(e.isi, konteks, _memo),
+                      haram=False)
+                if isinstance(e, Nilai) else e for e in isi)
+            return hasil
         if isinstance(isi, dict):
-            return {k: Nilai(self._bersihkan(v.isi, konteks),
-                             haram=False)
-                    for k, v in isi.items()}
+            hasil = {}
+            _memo[id(isi)] = hasil
+            hasil.update(
+                {k: Nilai(self._bersihkan(v.isi, konteks, _memo),
+                          haram=False)
+                 for k, v in isi.items()})
+            return hasil
         return isi
 
     @staticmethod
@@ -1942,7 +2147,7 @@ class Interpreter:
             return _turunan(hasil, nilai)
         try:
             hasil = float(nilai.isi)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise GalatTheOnes(
                 f"Tidak bisa mengubah {format_nilai(nilai)!r} menjadi angka", baris)
         if hasil.is_integer():
@@ -1970,6 +2175,10 @@ class Interpreter:
         berkas = self._jalur_aman(nilai.isi, baris)
         try:
             isi = berkas.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            raise GalatTheOnes(
+                f"Tidak bisa membaca berkas {nilai.isi}: bukan "
+                "teks UTF-8 yang sah", baris)
         except OSError as galat:
             raise GalatTheOnes(
                 f"Tidak bisa membaca berkas {nilai.isi}: {galat.strerror}",
@@ -2010,7 +2219,10 @@ class Interpreter:
         # Pengecualian uji lokal hanya berlaku bila URL AWAL memang
         # lokal: server publik tidak boleh mengalihkan program ke
         # layanan lokal (itu SSRF lewat pengalihan).
-        awal = urllib.parse.urlsplit(url)
+        try:
+            awal = urllib.parse.urlsplit(url)
+        except ValueError:
+            raise GalatTheOnes(f"URL tidak valid: {url!r}", baris)
         asal_lokal = (awal.scheme.lower() == "http"
                       and (awal.hostname or "").lower()
                       in ("127.0.0.1", "localhost"))
@@ -2025,7 +2237,11 @@ class Interpreter:
                         baris)
                 # Tujuan pengalihan diperiksa ulang penuh di putaran
                 # berikutnya: skema, host, dan IP-nya.
-                url = urllib.parse.urljoin(url, lokasi)
+                try:
+                    url = urllib.parse.urljoin(url, lokasi)
+                except ValueError:
+                    raise GalatTheOnes(
+                        "Tujuan pengalihan URL tidak valid", baris)
                 continue
             if not 200 <= status < 300:
                 raise GalatTheOnes(
@@ -2056,9 +2272,12 @@ class Interpreter:
             raise GalatTheOnes(
                 "URL mengandung spasi/karakter kontrol; ditolak",
                 baris)
-        bagian = urllib.parse.urlsplit(url)
+        try:
+            bagian = urllib.parse.urlsplit(url)
+            host = (bagian.hostname or "").lower()
+        except ValueError:
+            raise GalatTheOnes(f"URL tidak valid: {url!r}", baris)
         skema = bagian.scheme.lower()
-        host = (bagian.hostname or "").lower()
         uji_lokal = (izinkan_lokal and skema == "http"
                      and host in ("127.0.0.1", "localhost"))
         if skema != "https" and not uji_lokal:
@@ -2093,7 +2312,7 @@ class Interpreter:
         try:
             hasil_dns = socket.getaddrinfo(host, port,
                                            proto=socket.IPPROTO_TCP)
-        except OSError:
+        except (OSError, UnicodeError):
             raise GalatTheOnes(
                 f"Nama host {host} tidak bisa diselesaikan", baris)
         ip_list = []
@@ -2170,7 +2389,7 @@ class Interpreter:
             return respons.status, kepala, badan
         except GalatTheOnes:
             raise
-        except (OSError, ssl.SSLError,
+        except (OSError, ssl.SSLError, UnicodeError,
                 http.client.HTTPException) as galat:
             if time.monotonic() >= tenggat:
                 raise GalatTheOnes(
@@ -2214,6 +2433,9 @@ class Interpreter:
             berkas.parent.mkdir(parents=True, exist_ok=True)
             with open(berkas, mode, encoding="utf-8") as f:
                 f.write(format_nilai(isi))
+        except UnicodeEncodeError:
+            raise GalatTheOnes(
+                "Isi tidak bisa ditulis sebagai teks UTF-8", baris)
         except OSError as galat:
             raise GalatTheOnes(
                 f"Tidak bisa menulis berkas {jalur.isi}: "
@@ -2253,6 +2475,11 @@ class Interpreter:
                 inggris="This list is a frozen amanah; tambah() is "
                         "refused so aliases cannot change the trust")
         nilai = argumen[1]
+        if len(daftar.isi) + 1 > BATAS_DAFTAR:
+            raise GalatBatas(
+                "Daftar terlalu besar "
+                f"(melebihi {BATAS_DAFTAR} elemen)", baris,
+                inggris="List too large")
         return _turunan(list(daftar.isi) + [nilai], daftar, nilai)
 
     def builtin_potong(self, argumen, baris):
@@ -2265,8 +2492,13 @@ class Interpreter:
         for batas in argumen[1:]:
             if not isinstance(batas.isi, (int, float)):
                 raise GalatTheOnes("Batas potong() harus angka", baris)
-        awal = int(argumen[1].isi)
-        akhir = int(argumen[2].isi) if len(argumen) == 3 else None
+        awal = _ke_bilangan_bulat(
+            argumen[1].isi, baris,
+            "Batas potong() harus angka hingga")
+        akhir = (_ke_bilangan_bulat(
+            argumen[2].isi, baris,
+            "Batas potong() harus angka hingga")
+            if len(argumen) == 3 else None)
         return Nilai(wadah.isi[awal:akhir],
                      haram=_gabung_haram(*argumen))
 
@@ -2291,8 +2523,18 @@ class Interpreter:
         if len(argumen) == 2:
             pemisah = self._teks("gabung", argumen[1], baris).isi
         haram = _gabung_haram(*argumen, *daftar.isi)
-        return Nilai(pemisah.join(format_nilai(e) for e in daftar.isi),
-                     haram=haram)
+        bagian = []
+        total = 0
+        for e in daftar.isi:
+            teks_e = format_nilai(e)
+            total += len(teks_e) + len(pemisah)
+            if total > BATAS_TEKS:
+                raise GalatBatas(
+                    "Teks hasil gabung() terlalu besar "
+                    f"(melebihi {BATAS_TEKS} karakter)", baris,
+                    inggris="gabung() result too large")
+            bagian.append(teks_e)
+        return Nilai(pemisah.join(bagian), haram=haram)
 
     def builtin_huruf_besar(self, argumen, baris):
         nilai = self._teks("huruf_besar",
@@ -2318,6 +2560,20 @@ class Interpreter:
         if len(argumen) != 3:
             raise GalatTheOnes("ganti() membutuhkan tepat 3 argumen", baris)
         teks, lama, baru = (self._teks("ganti", a, baris) for a in argumen)
+        # Perkirakan ukuran hasil SEBELUM mengganti: ganti(x, "a", x)
+        # pada teks besar bisa meledak eksponensial dalam satu langkah.
+        if lama.isi == "":
+            perkiraan = (len(teks.isi)
+                         + (len(teks.isi) + 1) * len(baru.isi))
+        else:
+            jumlah = teks.isi.count(lama.isi)
+            perkiraan = (len(teks.isi)
+                         + jumlah * (len(baru.isi) - len(lama.isi)))
+        if perkiraan > BATAS_TEKS:
+            raise GalatBatas(
+                "Teks hasil ganti() terlalu besar "
+                f"(melebihi {BATAS_TEKS} karakter)", baris,
+                inggris="ganti() result too large")
         return Nilai(teks.isi.replace(lama.isi, baru.isi),
                      haram=_gabung_haram(*argumen))
 
@@ -2332,7 +2588,10 @@ class Interpreter:
         if isinstance(wadah.isi, list):
             return Nilai(any(e.isi == bagian.isi for e in wadah.isi))
         if isinstance(wadah.isi, dict):
-            return Nilai(bagian.isi in wadah.isi)
+            try:
+                return Nilai(bagian.isi in wadah.isi)
+            except TypeError:
+                return Nilai(False)
         raise GalatTheOnes("mengandung() hanya untuk teks/daftar/kamus",
                            baris)
 
@@ -2359,7 +2618,10 @@ class Interpreter:
             raise GalatTheOnes("ada_kunci() membutuhkan tepat 2 argumen",
                                baris)
         kamus = self._kamus("ada_kunci", argumen[0], baris)
-        return Nilai(argumen[1].isi in kamus.isi)
+        try:
+            return Nilai(argumen[1].isi in kamus.isi)
+        except TypeError:
+            return Nilai(False)
 
     # -- pecahan eksak (v0.3) ---------------------------------------------------
     def builtin_pecahan(self, argumen, baris):
@@ -2406,7 +2668,12 @@ class Interpreter:
         nilai = self._satu_argumen("desimal", argumen, baris)
         if not isinstance(nilai.isi, (int, float, Fraction)):
             raise GalatTheOnes("desimal() hanya untuk angka/pecahan", baris)
-        return _turunan(float(nilai.isi), nilai)
+        try:
+            return _turunan(float(nilai.isi), nilai)
+        except OverflowError:
+            raise GalatTheOnes(
+                "Angka terlalu besar untuk bentuk desimal", baris,
+                inggris="Number too large for decimal form")
 
     # -- tanggal & waktu (v0.3) ---------------------------------------------------
     _NAMA_HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat",
@@ -2472,6 +2739,24 @@ class Interpreter:
 # ---------------------------------------------------------------------------
 
 def jalankan_sumber(sumber, direktori=".", argumen=None, izin=None):
+    try:
+        return _jalankan_sumber(sumber, direktori=direktori,
+                                argumen=argumen, izin=izin)
+    except RecursionError:
+        # Bersarang terlalu dalam (kurung/blok/ekspresi/struktur):
+        # galat anggun, bukan traceback Python. CLI memberi stack
+        # besar, jadi ini terutama menjaga pemakai API in-process.
+        raise GalatTheOnes(
+            "Program terlalu dalam bersarang; sederhanakan "
+            "kurung/blok/ekspresinya",
+            inggris="Program nested too deeply")
+    except MemoryError:
+        raise GalatBatas(
+            "Program kehabisan memori; dihentikan",
+            inggris="Program ran out of memory; stopped")
+
+
+def _jalankan_sumber(sumber, direktori=".", argumen=None, izin=None):
     token = lex(sumber)
     program = Parser(token).parse_program()
     Interpreter(direktori=direktori, argumen=argumen,
@@ -2479,6 +2764,13 @@ def jalankan_sumber(sumber, direktori=".", argumen=None, izin=None):
 
 
 def main(argv):
+    # Teks program bisa mengandung surrogate lone (mis. "\ud800"):
+    # jangan sampai mencetaknya meledak UnicodeEncodeError.
+    for aliran in (sys.stdout, sys.stderr):
+        try:
+            aliran.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print(__doc__.strip())
         return 0 if len(argv) == 2 else 2
@@ -2557,5 +2849,14 @@ def main(argv):
     return hasil.get("kode", 1)
 
 
-if __name__ == "__main__":
+def main_cli():
+    """Titik masuk perintah konsol `theones` (lihat pyproject.toml).
+
+    Console script dipanggil tanpa argumen, sedangkan main() menerima
+    argv lengkap; pembungkus tipis ini menjembatani keduanya.
+    """
     sys.exit(main(sys.argv))
+
+
+if __name__ == "__main__":
+    main_cli()

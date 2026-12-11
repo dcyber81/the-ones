@@ -1,0 +1,19 @@
+bismillah
+niat: "benchmark fib rekursif"
+
+tafsir: Beban benchmark alat/benchmark.py: fib(17) rekursif naif,
+tafsir: 5.167 panggilan ayat. Ukuran dipilih supaya jalur
+tafsir: terlambat (self-host/VM) selesai dalam belasan detik;
+tafsir: fib(20) terukur ±60 detik di kedua jalur itu.
+tafsir: Keempat jalur menjalankannya, termasuk biner native
+tafsir: ke-C (subsetnya kini mencakup ayat berparameter+rekursi;
+tafsir: batas subsetnya di sistem/ke-c/README.md).
+surah Fib:
+    ayat fib(n):
+        jika n < 2 maka:
+            kembali n
+        kembali fib(n - 1) + fib(n - 2)
+
+    ayat utama:
+        ucap(teks(fib(17)))
+        hisab.catat("fib selesai")
