@@ -1,0 +1,43 @@
+bismillah
+niat: "manajemen Yusuf: simpan di masa lapang untuk masa sulit"
+
+tafsir: Pola dari takwil mimpi raja dalam Surah Yusuf: 47-49 —
+tafsir: tujuh tahun masa subur, tujuh tahun masa sulit, lalu
+tafsir: tahun hujan dan perasan. Angka di bawah model belajar:
+tafsir: panen lapang 130, kebutuhan 70, benih amanah 10,
+tafsir: sehingga 50 disimpan setiap tahun lapang. Pada masa
+tafsir: sulit panen 20 ditambah 50 dari lumbung = kebutuhan 70.
+surah ManajemenYusuf:
+    ayat utama:
+        amanah kebutuhan = 70
+        amanah benih = 10
+        lumbung = 0
+        tahun = 1
+
+        ucap("== Tujuh tahun lapang ==")
+        ulangi selama tahun <= 7:
+            panen = 130
+            disimpan = panen - kebutuhan - benih
+            lumbung = lumbung + disimpan
+            ucap("Tahun " + teks(tahun) + ": panen " + teks(panen)
+                 + ", disimpan " + teks(disimpan)
+                 + ", lumbung " + teks(lumbung))
+            tahun = tahun + 1
+        hisab.catat("masa lapang: lumbung terisi " + teks(lumbung))
+
+        ucap("== Tujuh tahun sulit ==")
+        ulangi selama tahun <= 14:
+            panen = 20
+            diambil = kebutuhan - panen
+            lumbung = lumbung - diambil
+            ucap("Tahun " + teks(tahun) + ": panen " + teks(panen)
+                 + ", diambil " + teks(diambil)
+                 + ", lumbung " + teks(lumbung))
+            tahun = tahun + 1
+        hisab.catat("masa sulit dilewati dari simpanan masa lapang")
+
+        ucap("Tahun ke-15: hujan datang, manusia memeras hasil bumi")
+        ucap("Benih amanah tetap terjaga: " + teks(benih) + " satuan")
+        jika lumbung == 0 maka:
+            ucap("Timbangan lurus: simpanan tepat menutup masa sulit")
+        hisab.catat("perencanaan 7+7 tahun Yusuf selesai dan terverifikasi")

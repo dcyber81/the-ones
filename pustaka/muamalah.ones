@@ -1,0 +1,92 @@
+bismillah
+niat: "pustaka muamalah THE ONES: akad jelas, utang dicatat, timbangan adil"
+
+tafsir: Pakai dengan: impor "../pustaka/muamalah.ones"
+tafsir: Prinsip masyhur yang dipetakan:
+tafsir: - jual beli halal, riba haram (Al-Baqarah: 275)
+tafsir: - utang-piutang dicatat dengan benar (Al-Baqarah: 282)
+tafsir: - perdagangan atas dasar suka sama suka (An-Nisa: 29)
+tafsir: - penuhi akad (Al-Ma'idah: 1)
+tafsir: - sempurnakan takaran dan timbangan (Al-Mutaffifin: 1-3)
+tafsir: Ini alat catat dan periksa sederhana untuk belajar,
+tafsir: bukan fatwa. Perkara sungguhan tanyakan kepada ulama.
+surah Muamalah:
+    ayat akad_jual_beli(penjual, pembeli, barang, harga, ridha_penjual, ridha_pembeli):
+        tafsir: Akad dicatat apa adanya: siapa, apa, berapa,
+        tafsir: dan apakah kedua pihak ridha.
+        kembali {
+            "jenis": "jual_beli",
+            "penjual": penjual,
+            "pembeli": pembeli,
+            "barang": barang,
+            "harga": harga,
+            "ridha_penjual": ridha_penjual,
+            "ridha_pembeli": ridha_pembeli
+        }
+
+    ayat akad_jelas(akad):
+        tafsir: Pemeriksaan kelengkapan sederhana, bukan penilaian
+        tafsir: sah/batal secara fikih.
+        jika akad["penjual"] == "" atau akad["pembeli"] == "" maka:
+            kembali salah
+        jika akad["barang"] == "" atau akad["harga"] <= 0 maka:
+            kembali salah
+        kembali akad["ridha_penjual"] dan akad["ridha_pembeli"]
+
+    ayat tambahan_pinjaman(pokok, total_kembali):
+        tafsir: Selisih yang diminta di atas pokok pinjaman.
+        tafsir: Dalam konteks pinjaman, tambahan yang disyaratkan
+        tafsir: adalah indikasi riba yang harus dihindari/diperiksa.
+        kembali total_kembali - pokok
+
+    ayat indikasi_riba_pinjaman(pokok, total_kembali):
+        kembali tambahan_pinjaman(pokok, total_kembali) > 0
+
+    ayat catat_utang(pemberi, peminjam, jumlah, tenggat):
+        tafsir: Al-Baqarah: 282 memerintahkan pencatatan utang
+        tafsir: sampai waktu yang ditentukan.
+        kembali {
+            "jenis": "utang",
+            "pemberi": pemberi,
+            "peminjam": peminjam,
+            "jumlah": jumlah,
+            "sisa": jumlah,
+            "tenggat": tenggat,
+            "saksi": [],
+            "status": "belum_lunas"
+        }
+
+    ayat tambah_saksi(catatan, nama_saksi):
+        catatan["saksi"] = tambah(catatan["saksi"], nama_saksi)
+        kembali catatan
+
+    ayat bayar_utang(catatan, jumlah):
+        tafsir: Pembayaran tidak boleh melebihi sisa menurut
+        tafsir: catatan; kelebihan ditolak agar hisab tetap lurus.
+        jika jumlah <= 0 atau jumlah > catatan["sisa"] maka:
+            catatan["status"] = "pembayaran_ditolak"
+            kembali catatan
+        catatan["sisa"] = catatan["sisa"] - jumlah
+        jika catatan["sisa"] == 0 maka:
+            catatan["status"] = "lunas"
+        selain:
+            catatan["status"] = "belum_lunas"
+        kembali catatan
+
+    ayat selisih_timbangan(diminta, diberikan):
+        tafsir: Positif berarti yang diberikan kurang dari yang
+        tafsir: diminta; negatif berarti lebih.
+        kembali diminta - diberikan
+
+    ayat timbangan_adil(diminta, diberikan):
+        kembali selisih_timbangan(diminta, diberikan) == 0
+
+    ayat bagi_hasil(keuntungan, nisbah_pemilik_modal):
+        tafsir: Pembagian keuntungan menurut nisbah yang disepakati,
+        tafsir: dengan pecahan eksak. Nisbah contoh: pecahan(3, 5).
+        tafsir: Kerugian dan syarat akad tidak dimodelkan di sini.
+        bagian_modal = keuntungan * nisbah_pemilik_modal
+        kembali {
+            "pemilik_modal": bagian_modal,
+            "pengelola": keuntungan - bagian_modal
+        }

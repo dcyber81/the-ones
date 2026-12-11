@@ -82,6 +82,21 @@ harapan = {
                           "Bahasa Pemrograman The Ones"],
     "belajar-04.ones": ["nama: Fatimah", "1/3 + 1/6 = 1/2",
                         "Rp15000000"],
+    "muamalah.ones": ["Akad jelas: 10 kg beras seharga Rp150000",
+                      "indikasi riba",
+                      "Sisa utang Bilal: Rp300000 (belum_lunas)",
+                      "Utang Bilal: lunas",
+                      "Timbangan adil: 10 kg diminta, 10 kg diberikan",
+                      "Bagi hasil pemilik modal: Rp600000"],
+    "ibadah.ones": ["Total rakaat fardhu sehari: 17",
+                    "Fidyah 3 hari: Rp75000",
+                    "Kafarat sumpah memberi makan 10 orang: Rp250000",
+                    "Kafarat zhihar memberi makan 60 orang: Rp1500000",
+                    "wukuf di Arafah pada 9 Dzulhijjah"],
+    "manajemen-yusuf.ones": ["Tahun 7: panen 130, disimpan 50, lumbung 350",
+                             "Tahun 14: panen 20, diambil 50, lumbung 0",
+                             "Benih amanah tetap terjaga: 10 satuan",
+                             "Timbangan lurus: simpanan tepat menutup masa sulit"],
 }
 for nama_file, potongan in harapan.items():
     kode, keluar, galat = jalankan_file(ROOT / "examples" / nama_file)
@@ -263,6 +278,8 @@ with tempfile.NamedTemporaryFile(
         '    impor "pustaka/teks.ones"\n'
         '    impor "pustaka/zakat.ones"\n'
         '    impor "pustaka/waris.ones"\n'
+        '    impor "pustaka/muamalah.ones"\n'
+        '    impor "pustaka/ibadah.ones"\n'
         '    ayat utama:\n'
         '        ucap(faktorial(6))\n'
         '        ucap(kpk(4, 6))\n'
@@ -275,17 +292,35 @@ with tempfile.NamedTemporaryFile(
         '        b = hitung_waris(240, salah, benar, benar, benar, 0, 0)\n'
         '        ucap(b["suami"])\n'
         '        ucap(b["ibu"])\n'
-        '        ucap(b["ayah"])\n')
+        '        ucap(b["ayah"])\n'
+        '        akad = akad_jual_beli("A", "B", "beras", 100, benar, benar)\n'
+        '        ucap(akad_jelas(akad))\n'
+        '        ucap(indikasi_riba_pinjaman(100, 110))\n'
+        '        ucap(indikasi_riba_pinjaman(100, 100))\n'
+        '        u = catat_utang("A", "B", 90, "2027-01-01")\n'
+        '        u = tambah_saksi(u, "C")\n'
+        '        u = bayar_utang(u, 40)\n'
+        '        ucap(u["sisa"])\n'
+        '        ucap(panjang(u["saksi"]))\n'
+        '        ucap(timbangan_adil(5, 5))\n'
+        '        ucap(total_rakaat_fardhu())\n'
+        '        ucap(fidyah_puasa(2, 30000))\n'
+        '        ucap(kafarat_sumpah_makan(1000))\n'
+        '        ucap(kafarat_zhihar_makan(1000))\n'
+        '        ucap(panjang(manasik_haji()))\n')
     path_pustaka = f.name
 try:
     kode, keluar, galat = jalankan_file(path_pustaka)
 finally:
     Path(path_pustaka).unlink(missing_ok=True)
-cek("pustaka matematika/teks/zakat/waris",
+cek("pustaka matematika/teks/zakat/waris/muamalah/ibadah",
     kode == 0 and "720" in keluar and "12" in keluar
     and "prima ok" in keluar and "malas" in keluar
     and "2500000" in keluar and "120" in keluar
-    and "80" in keluar and keluar.strip().endswith("40"),
+    and "80" in keluar and "benar" in keluar
+    and "salah" in keluar and "50" in keluar
+    and "17" in keluar and "60000" in keluar
+    and "10000" in keluar and keluar.strip().endswith("8"),
     f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
 
 kode, keluar, galat = jalankan_sumber(

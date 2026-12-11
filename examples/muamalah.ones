@@ -1,0 +1,30 @@
+bismillah
+niat: "muamalah yang jelas: akad ridha, utang dicatat, timbangan adil"
+
+surah ContohMuamalah:
+    impor "../pustaka/muamalah.ones"
+
+    ayat utama:
+        akad = akad_jual_beli("Aminah", "Bilal", "10 kg beras", 150000, benar, benar)
+        jika akad_jelas(akad) maka:
+            ucap("Akad jelas: " + akad["barang"] + " seharga Rp" + teks(akad["harga"]))
+        hisab.catat("akad jual beli dicatat")
+
+        jika indikasi_riba_pinjaman(1000000, 1100000) maka:
+            ucap("Peringatan: tambahan pinjaman Rp" + teks(tambahan_pinjaman(1000000, 1100000)) + " adalah indikasi riba")
+        hisab.catat("pinjaman diperiksa dari tambahan atas pokok")
+
+        utang = catat_utang("Aminah", "Bilal", 500000, "2027-01-11")
+        utang = tambah_saksi(utang, "Maryam")
+        utang = bayar_utang(utang, 200000)
+        ucap("Sisa utang Bilal: Rp" + teks(utang["sisa"]) + " (" + utang["status"] + ")")
+        utang = bayar_utang(utang, 300000)
+        ucap("Utang Bilal: " + utang["status"])
+        hisab.catat("utang dicatat, disaksikan, dan dilunasi")
+
+        jika timbangan_adil(10, 10) maka:
+            ucap("Timbangan adil: 10 kg diminta, 10 kg diberikan")
+        hasil = bagi_hasil(1000000, pecahan(3, 5))
+        ucap("Bagi hasil pemilik modal: Rp" + teks(hasil["pemilik_modal"]))
+        ucap("Bagi hasil pengelola: Rp" + teks(hasil["pengelola"]))
+        hisab.catat("timbangan dan bagi hasil pecahan eksak")

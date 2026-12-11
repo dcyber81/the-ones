@@ -26,6 +26,13 @@ melainkan aturan bahasa yang lahir dari konsep Qur'ani:
 Nama **THE ONES** diambil dari Al-Ikhlas: *"Qul huwallahu ahad"* —
 Katakanlah: Dialah Allah Yang Maha Esa.
 
+Sari prinsip Al-Qur'an dipetakan per ranah — akidah, ibadah,
+muamalah, akhlak, keluarga/waris, keadilan/kepemimpinan, kisah para
+nabi, alam/ilmu, dan akhirat/hisab — dalam `docs/sari-alquran.md`,
+lengkap dengan rujukan surah:ayat, wujudnya sebagai fitur/pustaka/
+contoh, dan statusnya. Pemetaan itu sari prinsip masyhur untuk
+memandu desain bahasa, bukan pengganti tafsir atau fatwa.
+
 ## 2. Struktur program
 
 Sebuah program THE ONES terdiri dari, secara berurutan:
@@ -270,6 +277,12 @@ Lihat folder `examples/`:
 - `belajar-01..04.ones` — pelajaran pemula (lihat `docs/belajar.md`).
 - `impor-utama.ones` + `modul-salam.ones` — impor antar-surah.
 - `kamus.ones`, `untuk-setiap.ones`, `zakat.ones` — fitur v0.3 + pustaka.
+- `muamalah.ones` — akad ridha, indikasi riba pinjaman, utang dicatat
+  dan disaksikan, timbangan adil, bagi hasil eksak.
+- `ibadah.ones` — shalat/rakaat, qada dan fidyah puasa, kafarat,
+  checklist manasik haji.
+- `manajemen-yusuf.ones` — pola Yusuf: 47-49, simpan masa lapang
+  untuk masa sulit dengan benih amanah terjaga.
 - `../kerja/audit-minerva.ones` — alur kerja audit sungguhan.
 
 ## 15. Pustaka standar (v0.3)
@@ -286,3 +299,14 @@ Modul `.ones` di `pustaka/`, dipakai dengan `impor`:
   ada_ayah, anak_laki, anak_perempuan)` → kamus bagian. Cakupan
   sederhana An-Nisa 4:11-12; belum 'aul/radd/saudara. Alat belajar,
   bukan fatwa.
+- `muamalah.ones` — `akad_jual_beli`/`akad_jelas` (ridha kedua pihak,
+  An-Nisa: 29), `tambahan_pinjaman`/`indikasi_riba_pinjaman`
+  (Al-Baqarah: 275), `catat_utang`/`tambah_saksi`/`bayar_utang`
+  (Al-Baqarah: 282), `timbangan_adil` (Al-Mutaffifin: 1-3),
+  `bagi_hasil` pecahan eksak. Alat catat/periksa belajar, bukan fatwa.
+- `ibadah.ones` — `nama_shalat`/`rakaat_shalat`/`total_rakaat_fardhu`
+  (An-Nisa: 103), `qada_puasa`/`fidyah_puasa` (Al-Baqarah: 183-185),
+  `kafarat_sumpah_makan`/`kafarat_sumpah_puasa` (Al-Ma'idah: 89),
+  `urutan_kafarat_zhihar`/`kafarat_zhihar_makan`
+  (Al-Mujadilah: 3-4), `manasik_haji` checklist garis besar
+  (Ali Imran: 97). Parameter biaya terbuka; bukan fatwa.

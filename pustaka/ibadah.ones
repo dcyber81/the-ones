@@ -1,0 +1,85 @@
+bismillah
+niat: "pustaka ibadah THE ONES: shalat, puasa, fidyah, kafarat, manasik"
+
+tafsir: Pakai dengan: impor "../pustaka/ibadah.ones"
+tafsir: Zakat ada di pustaka/zakat.ones.
+tafsir: Rujukan pokok:
+tafsir: - shalat pada waktunya (An-Nisa: 103)
+tafsir: - puasa dan fidyah bagi yang berat menjalankannya
+tafsir:   (Al-Baqarah: 183-185)
+tafsir: - kafarat sumpah (Al-Ma'idah: 89)
+tafsir: - kafarat zhihar berurutan (Al-Mujadilah: 3-4)
+tafsir: - haji bagi yang mampu (Ali Imran: 97; Al-Baqarah: 196-203)
+tafsir: Hitungan di sini alat belajar/perkiraan dengan parameter
+tafsir: terbuka, karena rincian mazhab dan keadaan pribadi bisa
+tafsir: berbeda. Untuk kewajiban sungguhan tanyakan kepada ulama.
+surah Ibadah:
+    ayat nama_shalat():
+        kembali ["Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya"]
+
+    ayat rakaat_shalat(nama):
+        tafsir: Rakaat fardhu yang masyhur; 0 bila nama tak dikenal.
+        jika nama == "Subuh" maka:
+            kembali 2
+        jika nama == "Dzuhur" maka:
+            kembali 4
+        jika nama == "Ashar" maka:
+            kembali 4
+        jika nama == "Maghrib" maka:
+            kembali 3
+        jika nama == "Isya" maka:
+            kembali 4
+        kembali 0
+
+    ayat total_rakaat_fardhu():
+        total = 0
+        untuk setiap nama dalam nama_shalat():
+            total = total + rakaat_shalat(nama)
+        kembali total
+
+    ayat qada_puasa(hari_tertinggal):
+        tafsir: Hari yang ditinggalkan karena uzur diganti pada
+        tafsir: hari lain (Al-Baqarah: 184-185).
+        kembali hari_tertinggal
+
+    ayat fidyah_puasa(hari, biaya_makan_per_hari):
+        tafsir: Fidyah memberi makan orang miskin untuk setiap hari;
+        tafsir: biaya per hari sengaja menjadi parameter karena
+        tafsir: takaran/harga dan pendapat rincian bisa berbeda.
+        kembali hari * biaya_makan_per_hari
+
+    ayat kafarat_sumpah_makan(biaya_per_orang):
+        tafsir: Memberi makan sepuluh orang miskin (Al-Ma'idah: 89).
+        kembali 10 * biaya_per_orang
+
+    ayat kafarat_sumpah_puasa():
+        tafsir: Bila tidak mampu pilihan sebelumnya: puasa tiga hari.
+        kembali 3
+
+    ayat kafarat_zhihar_makan(biaya_per_orang):
+        tafsir: Pilihan terakhir kafarat zhihar: memberi makan
+        tafsir: enam puluh orang miskin (Al-Mujadilah: 4).
+        kembali 60 * biaya_per_orang
+
+    ayat urutan_kafarat_zhihar():
+        tafsir: Urutan tidak boleh dilompati semaunya; rincian
+        tafsir: kemampuan dinilai bersama ulama.
+        kembali [
+            "memerdekakan budak",
+            "puasa dua bulan berturut-turut",
+            "memberi makan enam puluh orang miskin"
+        ]
+
+    ayat manasik_haji():
+        tafsir: Checklist garis besar untuk belajar, bukan panduan
+        tafsir: lapangan. Ikuti pembimbing dan ketentuan resmi.
+        kembali [
+            "niat dan ihram dari miqat",
+            "thawaf dan sai bila termasuk rangkaian umrah/haji",
+            "wukuf di Arafah pada 9 Dzulhijjah",
+            "mabit di Muzdalifah",
+            "melontar jumrah Aqabah dan tahallul awal",
+            "thawaf ifadah dan sai haji",
+            "mabit di Mina dan melontar jumrah pada hari tasyrik",
+            "thawaf wada sebelum meninggalkan Makkah"
+        ]

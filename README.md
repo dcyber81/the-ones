@@ -95,19 +95,22 @@ Refrain Ar-Rahman sebagai loop (`examples/refrain.ones`) mencetak
 ```
 theones.py          runtime bootstrap (Python stdlib) — pencetak pertama
 SPEC.md             spesifikasi bahasa v0.3
-pustaka/            pustaka standar .ones: matematika, teks, zakat, waris
+pustaka/            pustaka standar .ones: matematika, teks, zakat, waris,
+                    muamalah, ibadah
 examples/           sapa, waris, refrain, amanah, belajar-01..04, kamus,
-                    untuk-setiap, zakat, impor (.ones)
+                    untuk-setiap, zakat, muamalah, ibadah,
+                    manajemen-yusuf, impor (.ones)
 selfhost/theones.ones  interpreter THE ONES dalam THE ONES (self-hosting)
 kerja/              program kerja sungguhan (audit bug bounty) + penjelasannya
 docs/belajar.md     tutorial pemula & anak-anak Muslim
 docs/keamanan-kontrak.md  desain halal/haram untuk keamanan smart contract
 docs/self-hosting.md  bootstrap dengan jujur + peta jalan kemandirian
 docs/bukti.md       yang terbukti + cara membuktikannya (bash bukti.sh)
+docs/sari-alquran.md  peta sari Al-Qur'an per ranah → fitur/pustaka/contoh
 kripto/             vault amanah kripto: model .ones + referensi Solidity
 docs/kripto.md      prinsip THE ONES di sistem kripto
 bukti.sh            bukti yang bisa dijalankan: invarian + self-host berlapis dua
-tests/run_tests.py  suite penuh: contoh, galat, self-host, properti (82 pemeriksaan)
+tests/run_tests.py  suite penuh: contoh, galat, self-host, properti (109 pemeriksaan)
 tests/test_properti.py  1.740 kasus acak ber-seed, invarian prinsip ditegakkan
 CHANGELOG.md        hisab versi
 ```
@@ -134,6 +137,12 @@ bash bukti.sh   # bukti: 1.740 kasus invarian + THE ONES di atas THE ONES
 8. **HISAB** (Al-Isra: 14) — semua tercatat, bisa diaudit ulang.
 9. **LARANGAN MERUSAK** (Al-Baqarah: 11) — tidak mengambil yang bukan hak.
 10. **TAWAKKAL** (Ali Imran: 159) — setelah ikhtiar maksimal, serahkan.
+
+Peta lengkapnya per ranah — akidah, ibadah, muamalah, akhlak,
+keluarga/waris, keadilan/kepemimpinan, kisah para nabi, alam/ilmu,
+akhirat/hisab — ada di [docs/sari-alquran.md](docs/sari-alquran.md).
+Itu sari prinsip masyhur untuk memandu desain bahasa, bukan pengganti
+tafsir atau fatwa.
 
 ## Roadmap
 
