@@ -750,19 +750,23 @@ class Interpreter:
                 if pernyataan[0] == "ayat":
                     _, baris, nama, parameter, badan = pernyataan
                     self.ayat[nama] = (parameter, badan, baris)
-        # Jalankan pernyataan tingkat surah (di luar ayat).
-        for _, _, _, isi in surah_list:
-            for pernyataan in isi:
-                if pernyataan[0] != "ayat":
-                    self.eksekusi(pernyataan, self.global_env)
-        # Panggil ayat utama bila ada.
-        if "utama" in self.ayat:
-            self.panggil_ayat("utama", [], None)
-        # Jejak hisab dicetak di akhir.
-        if self.hisab:
-            print("=== HISAB ===")
-            for i, catatan in enumerate(self.hisab, start=1):
-                print(f"{i}. {catatan}")
+        try:
+            # Jalankan pernyataan tingkat surah (di luar ayat).
+            for _, _, _, isi in surah_list:
+                for pernyataan in isi:
+                    if pernyataan[0] != "ayat":
+                        self.eksekusi(pernyataan, self.global_env)
+            # Panggil ayat utama bila ada.
+            if "utama" in self.ayat:
+                self.panggil_ayat("utama", [], None)
+        finally:
+            # Hisab selalu tercatat dan dicetak — termasuk saat program
+            # gagal di tengah jalan. Catatan tidak ikut hilang bersama
+            # kegagalannya (prinsip hisab, Al-Isra: 14).
+            if self.hisab:
+                print("=== HISAB ===")
+                for i, catatan in enumerate(self.hisab, start=1):
+                    print(f"{i}. {catatan}")
 
     def eksekusi_impor(self, jalur, baris):
         """impor "modul.ones" — muat surah lain: ayat-ayatnya didaftarkan,

@@ -5,6 +5,16 @@ Semua perubahan penting THE ONES dicatat di sini (hisab versi).
 ## [Belum rilis] — self-hosting
 
 ### Ditambah
+- **Suite bukti** ("itu harus bisa terbukti"): `docs/bukti.md`,
+  `bukti.sh`, dan `tests/test_properti.py` — 1.740 kasus acak
+  ber-seed menegakkan invarian amanah, haram/taubat, waris, zakat,
+  hisab, bismillah/niat, dan pecahan eksak. Tersambung ke
+  `tests/run_tests.py` (82 pemeriksaan).
+
+### Diperbaiki
+- **Hisab hilang saat program galat**: catatan hisab kini dicetak
+  walau program gagal di tengah jalan (runtime bootstrap).
+  Ketemu oleh tes properti — bukti menemukan celah di rumah sendiri.
 - **Self-hosting**: `selfhost/theones.ones` — lexer, parser, dan
   evaluator THE ONES yang ditulis murni dalam THE ONES. Menjalankan
   seluruh contoh repo dengan output sama persis, termasuk dirinya

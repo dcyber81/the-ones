@@ -103,7 +103,10 @@ kerja/              program kerja sungguhan (audit bug bounty) + penjelasannya
 docs/belajar.md     tutorial pemula & anak-anak Muslim
 docs/keamanan-kontrak.md  desain halal/haram untuk keamanan smart contract
 docs/self-hosting.md  bootstrap dengan jujur + peta jalan kemandirian
-tests/run_tests.py  tes contoh + kasus galat + fitur v0.2/v0.3 (72 pemeriksaan)
+docs/bukti.md       yang terbukti + cara membuktikannya (bash bukti.sh)
+bukti.sh            bukti yang bisa dijalankan: invarian + self-host berlapis dua
+tests/run_tests.py  suite penuh: contoh, galat, self-host, properti (82 pemeriksaan)
+tests/test_properti.py  1.740 kasus acak ber-seed, invarian prinsip ditegakkan
 CHANGELOG.md        hisab versi
 ```
 
@@ -114,6 +117,7 @@ Jalankan tes:
 
 ```bash
 python3 tests/run_tests.py
+bash bukti.sh   # bukti: 1.740 kasus invarian + THE ONES di atas THE ONES
 ```
 
 ## Prinsip inti → aturan bahasa

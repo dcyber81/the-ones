@@ -363,5 +363,15 @@ cek("self-host berlapis dua menjalankan sapa.ones sama persis",
     kode == 0 and keluar == keluar_langsung,
     f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
 
+print("== Tes properti (invarian acak ber-seed) ==")
+hasil_properti = subprocess.run(
+    [sys.executable, str(ROOT / "tests" / "test_properti.py")],
+    capture_output=True, text=True, timeout=120)
+for baris in hasil_properti.stdout.splitlines():
+    print("  " + baris)
+cek("tes properti: semua invarian bertahan",
+    hasil_properti.returncode == 0,
+    hasil_properti.stderr.strip()[-500:])
+
 print(f"\nHasil: {lolos} lolos, {gagal} gagal")
 sys.exit(1 if gagal else 0)
