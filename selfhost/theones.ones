@@ -1,0 +1,2005 @@
+bismillah
+niat: "THE ONES menulis dirinya sendiri: interpreter THE ONES dalam THE ONES"
+
+tafsir: ============================================================
+tafsir: THE ONES — interpreter self-hosted.
+tafsir:
+tafsir: Berkas ini adalah lexer + parser + evaluator bahasa THE ONES,
+tafsir: ditulis murni dalam bahasa THE ONES itu sendiri. Ia membaca
+tafsir: program .ones lain lalu menjalankannya:
+tafsir:
+tafsir:     python3 theones.py selfhost/theones.ones examples/sapa.ones
+tafsir:
+tafsir: theones.py hanyalah runtime bootstrap (pencetak mushaf pertama);
+tafsir: bahasa THE ONES didefinisikan oleh SPEC.md dan implementasi ini.
+tafsir: Lihat docs/self-hosting.md untuk penjelasan bootstrap-nya.
+tafsir:
+tafsir: Catatan desain: inti bahasa v0.2 tidak punya kamus dan tidak bisa
+tafsir: mengubah isi daftar di tempat, jadi interpreter ini ditulis
+tafsir: fungsional — keadaan (posisi parser, lingkungan variabel, hisab)
+tafsir: diteruskan lewat nilai kembali, bukan diubah diam-diam. Setiap
+tafsir: nilai program target dibungkus sebagai daftar [jenis, isi, haram]
+tafsir: supaya status halal/haram target dilacak oleh interpreter ini
+tafsir: sendiri, bukan oleh runtime bootstrap.
+tafsir: ============================================================
+
+surah TheOnes:
+    amanah DIGIT = "0123456789"
+    amanah HURUF = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+    amanah OPERATOR_TUNGGAL = "+-*/%<>=(),:[].{}"
+    amanah BUILTIN_TEKS = " ucap tabayyun taubat halal haram panjang teks angka masukan baca_berkas argumen tambah potong pisah gabung huruf_besar huruf_kecil rapikan ganti mengandung kunci ada_kunci pecahan desimal pembilang penyebut hari_ini nama_hari format_tanggal "
+
+    tafsir: ---------- nilai target: [jenis, isi, haram] ----------
+    ayat nilai_baru(jenis, isi, status_haram):
+        kembali [jenis, isi, status_haram]
+
+    ayat nilai_angka(x):
+        kembali ["angka", x, salah]
+
+    ayat nilai_teks(x):
+        kembali ["teks", x, salah]
+
+    ayat nilai_benar(x):
+        kembali ["benar", x, salah]
+
+    ayat nilai_kosong():
+        kembali ["kosong", "", salah]
+
+    ayat dengan_haram(v, status_haram):
+        kembali [v[0], v[1], status_haram]
+
+    ayat polos(x):
+        tafsir: Tanggalkan status haram LAPISAN RUNTIME yang sedang
+        tafsir: menjalankan interpreter ini. Status halal/haram program
+        tafsir: target dilacak sendiri oleh bungkus nilai [jenis, isi,
+        tafsir: haram]; tanpa ini, taint runtime bocor ke dalam isi
+        tafsir: bungkus dan interpreter menolak ucap()-nya sendiri
+        tafsir: saat ia menjalankan dirinya (self-hosting berlapis).
+        kembali halal(x)
+
+    ayat format_nilai(v):
+        jika v[0] == "benar" maka:
+            jika v[1] maka:
+                kembali polos("benar")
+            selain:
+                kembali polos("salah")
+        jika v[0] == "kosong" maka:
+            kembali polos("kosong")
+        jika v[0] == "angka" maka:
+            kembali polos(teks(v[1]))
+        jika v[0] == "teks" maka:
+            kembali polos(v[1])
+        jika v[0] == "daftar" maka:
+            bagian = []
+            ulangi elemen dalam v[1]:
+                bagian = tambah(bagian, format_nilai(elemen))
+            kembali polos("[" + gabung(bagian, ", ") + "]")
+        jika v[0] == "kamus" maka:
+            bagian = []
+            ulangi pasangan dalam v[1]:
+                kunci = pasangan[0]
+                jika kunci[0] == "teks" maka:
+                    label = "'" + kunci[1] + "'"
+                selain:
+                    label = format_nilai(kunci)
+                bagian = tambah(bagian, label + ": " + format_nilai(pasangan[1]))
+            kembali polos("{" + gabung(bagian, ", ") + "}")
+        jika v[0] == "fungsi_bawaan" maka:
+            kembali polos("('__hisab_catat__',)")
+        kembali polos(teks(v[1]))
+
+    ayat kebenaran(v):
+        jika v[0] == "kosong" maka:
+            kembali salah
+        jika v[0] == "benar" maka:
+            kembali v[1]
+        jika v[0] == "angka" maka:
+            kembali v[1] != 0
+        jika v[0] == "teks" atau v[0] == "daftar" atau v[0] == "kamus" maka:
+            kembali panjang(v[1]) > 0
+        kembali benar
+
+    ayat sama_nilai(a, b):
+        tafsir: Kesamaan nilai target. Angka dan benar/salah saling
+        tafsir: sebanding (benar == 1), daftar/kamus dibandingkan isinya.
+        jika a[0] == "angka" atau a[0] == "benar" maka:
+            jika b[0] == "angka" atau b[0] == "benar" maka:
+                kembali angka_dari(a) == angka_dari(b)
+            kembali salah
+        jika a[0] != b[0] maka:
+            kembali salah
+        jika a[0] == "teks" maka:
+            kembali a[1] == b[1]
+        jika a[0] == "kosong" maka:
+            kembali benar
+        jika a[0] == "daftar" maka:
+            jika panjang(a[1]) != panjang(b[1]) maka:
+                kembali salah
+            i = 0
+            ulangi selama i < panjang(a[1]):
+                jika tidak sama_nilai(a[1][i], b[1][i]) maka:
+                    kembali salah
+                i = i + 1
+            kembali benar
+        jika a[0] == "kamus" maka:
+            jika panjang(a[1]) != panjang(b[1]) maka:
+                kembali salah
+            ulangi pasangan dalam a[1]:
+                ketemu = salah
+                ulangi pasangan_b dalam b[1]:
+                    jika sama_nilai(pasangan[0], pasangan_b[0]) dan sama_nilai(pasangan[1], pasangan_b[1]) maka:
+                        ketemu = benar
+                jika tidak ketemu maka:
+                    kembali salah
+            kembali benar
+        kembali salah
+
+    ayat angka_dari(v):
+        jika v[0] == "angka" maka:
+            kembali v[1]
+        jika v[0] == "benar" maka:
+            jika v[1] maka:
+                kembali 1
+            kembali 0
+        kembali 0
+
+    ayat adalah_angka_jenis(v):
+        kembali v[0] == "angka" atau v[0] == "benar"
+
+    tafsir: ---------- lexer ----------
+    ayat adalah_digit(c):
+        kembali mengandung(DIGIT, c)
+
+    ayat adalah_huruf(c):
+        kembali mengandung(HURUF, c)
+
+    ayat buang_komentar(baris):
+        hasil = ""
+        dalam_teks = ""
+        i = 0
+        ulangi selama i < panjang(baris):
+            c = baris[i]
+            jika dalam_teks != "" maka:
+                hasil = hasil + c
+                jika c == "\\" dan i + 1 < panjang(baris) maka:
+                    hasil = hasil + baris[i + 1]
+                    i = i + 2
+                    lanjut
+                jika c == dalam_teks maka:
+                    dalam_teks = ""
+            selain jika c == "\"" atau c == "'" maka:
+                dalam_teks = c
+                hasil = hasil + c
+            selain jika c == "#" maka:
+                kembali hasil
+            selain:
+                hasil = hasil + c
+            i = i + 1
+        kembali hasil
+
+    ayat hitung_indent(baris):
+        n = 0
+        ulangi selama n < panjang(baris) dan baris[n] == " ":
+            n = n + 1
+        kembali n
+
+    ayat token_baru(jenis, nilai, baris):
+        kembali [jenis, nilai, baris]
+
+    ayat lex(sumber):
+        tafsir: Mengembalikan [daftar_token, galat]. galat "" berarti bersih.
+        token = []
+        tumpukan = [0]
+        kedalaman = 0
+        baris_list = pisah(sumber, "\n")
+        nomor = 0
+        ulangi baris_mentah dalam baris_list:
+            nomor = nomor + 1
+            token_baris = []
+            baris = buang_komentar(ganti(baris_mentah, "\t", "    "))
+            jika rapikan(baris) == "" maka:
+                lanjut
+            jika kedalaman == 0 dan potong(rapikan(baris), 0, 7) == "tafsir:" maka:
+                lanjut
+            jika kedalaman == 0 maka:
+                indent = hitung_indent(baris)
+                jika indent > tumpukan[panjang(tumpukan) - 1] maka:
+                    tumpukan = tambah(tumpukan, indent)
+                    token_baris = tambah(token_baris, token_baru("INDENT", "", nomor))
+                ulangi selama indent < tumpukan[panjang(tumpukan) - 1]:
+                    tumpukan = potong(tumpukan, 0, panjang(tumpukan) - 1)
+                    token_baris = tambah(token_baris, token_baru("DEDENT", "", nomor))
+                jika indent != tumpukan[panjang(tumpukan) - 1] maka:
+                    kembali [token, "Baris " + teks(nomor) + ": Indentasi tidak konsisten"]
+            isi = rapikan(baris)
+            pos = 0
+            ulangi selama pos < panjang(isi):
+                c = isi[pos]
+                jika c == " " maka:
+                    pos = pos + 1
+                    lanjut
+                jika mengandung(DIGIT, c) maka:
+                    awal = pos
+                    ulangi selama pos < panjang(isi) dan mengandung(DIGIT, isi[pos]):
+                        pos = pos + 1
+                    jika pos + 1 < panjang(isi) dan isi[pos] == "." dan adalah_digit(isi[pos + 1]) maka:
+                        pos = pos + 1
+                        ulangi selama pos < panjang(isi) dan mengandung(DIGIT, isi[pos]):
+                            pos = pos + 1
+                    token_baris = tambah(token_baris, token_baru("ANGKA", polos(angka(potong(isi, awal, pos))), nomor))
+                    lanjut
+                jika c == "\"" atau c == "'" maka:
+                    kutip = c
+                    pos = pos + 1
+                    nilai_teks_isi = ""
+                    tertutup = salah
+                    ulangi selama pos < panjang(isi):
+                        ch = isi[pos]
+                        jika ch == "\\" dan pos + 1 < panjang(isi) maka:
+                            esc = isi[pos + 1]
+                            jika esc == "n" maka:
+                                nilai_teks_isi = nilai_teks_isi + "\n"
+                            selain jika esc == "t" maka:
+                                nilai_teks_isi = nilai_teks_isi + "\t"
+                            selain jika esc == "r" maka:
+                                nilai_teks_isi = nilai_teks_isi + "\r"
+                            selain:
+                                nilai_teks_isi = nilai_teks_isi + esc
+                            pos = pos + 2
+                            lanjut
+                        jika ch == kutip maka:
+                            tertutup = benar
+                            pos = pos + 1
+                            berhenti
+                        nilai_teks_isi = nilai_teks_isi + ch
+                        pos = pos + 1
+                    jika tidak tertutup maka:
+                        kembali [token, "Baris " + teks(nomor) + ": Teks (string) tidak valid"]
+                    token_baris = tambah(token_baris, token_baru("TEKS", nilai_teks_isi, nomor))
+                    lanjut
+                jika mengandung(HURUF, c) maka:
+                    awal = pos
+                    ulangi selama pos < panjang(isi) dan (adalah_huruf(isi[pos]) atau mengandung(DIGIT, isi[pos])):
+                        pos = pos + 1
+                    token_baris = tambah(token_baris, token_baru("NAMA", potong(isi, awal, pos), nomor))
+                    lanjut
+                dua = potong(isi, pos, pos + 2)
+                jika dua == "==" atau dua == "!=" atau dua == "<=" atau dua == ">=" atau dua == "//" maka:
+                    token_baris = tambah(token_baris, token_baru("OP", dua, nomor))
+                    pos = pos + 2
+                    lanjut
+                jika mengandung(OPERATOR_TUNGGAL, c) maka:
+                    jika c == "(" atau c == "[" atau c == "{" maka:
+                        kedalaman = kedalaman + 1
+                    jika c == ")" atau c == "]" atau c == "}" maka:
+                        kedalaman = kedalaman - 1
+                    token_baris = tambah(token_baris, token_baru("OP", c, nomor))
+                    pos = pos + 1
+                    lanjut
+                kembali [token, "Baris " + teks(nomor) + ": Karakter tidak dikenal: " + c]
+            jika kedalaman == 0 maka:
+                token_baris = tambah(token_baris, token_baru("NEWLINE", "", nomor))
+            token = token + token_baris
+        ulangi selama panjang(tumpukan) > 1:
+            tumpukan = potong(tumpukan, 0, panjang(tumpukan) - 1)
+            token = tambah(token, token_baru("DEDENT", "", nomor))
+        token = tambah(token, token_baru("EOF", "", nomor))
+        kembali [token, ""]
+
+    tafsir: ---------- parser ----------
+    tafsir: Setiap ayat parse_* menerima (token, pos) dan mengembalikan
+    tafsir: [node, pos_baru, galat]. Node adalah daftar yang elemen
+    tafsir: pertamanya nama jenis node, meniru AST runtime bootstrap.
+    ayat lihat(token, pos):
+        jika pos >= panjang(token) maka:
+            kembali token[panjang(token) - 1]
+        kembali token[pos]
+
+    ayat cocok_op(token, pos, op):
+        t = lihat(token, pos)
+        kembali t[0] == "OP" dan t[1] == op
+
+    ayat cocok_nama(token, pos, nama):
+        t = lihat(token, pos)
+        kembali t[0] == "NAMA" dan t[1] == nama
+
+    ayat galat_parse(token, pos, pesan):
+        t = lihat(token, pos)
+        kembali [[], pos, "Baris " + teks(t[2]) + ": " + pesan]
+
+    ayat harap_op(token, pos, op):
+        jika cocok_op(token, pos, op) maka:
+            kembali [benar, pos + 1, ""]
+        kembali [salah, pos, "Baris " + teks(lihat(token, pos)[2]) + ": Diharapkan '" + op + "', ditemukan '" + teks(lihat(token, pos)[1]) + "'"]
+
+    ayat harap_newline(token, pos):
+        t = lihat(token, pos)
+        jika t[0] == "NEWLINE" maka:
+            kembali [benar, pos + 1, ""]
+        jika t[0] == "EOF" maka:
+            kembali [benar, pos, ""]
+        kembali [salah, pos, "Baris " + teks(t[2]) + ": Diharapkan akhir baris, ditemukan '" + teks(t[1]) + "'"]
+
+    ayat parse_program(token, pos):
+        jika tidak cocok_nama(token, pos, "bismillah") maka:
+            kembali galat_parse(token, pos, "Program harus dibuka dengan 'bismillah'")
+        pos = pos + 1
+        h = harap_newline(token, pos)
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        jika tidak cocok_nama(token, pos, "niat") maka:
+            kembali galat_parse(token, pos, "Program tanpa niat tidak boleh berjalan. Tulis: niat: \"tujuan program\"")
+        pos = pos + 1
+        h = harap_op(token, pos, ":")
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        bagian = []
+        ulangi selama lihat(token, pos)[0] != "NEWLINE" dan lihat(token, pos)[0] != "EOF":
+            bagian = tambah(bagian, teks(lihat(token, pos)[1]))
+            pos = pos + 1
+        niat = rapikan(gabung(bagian, " "))
+        jika niat == "" maka:
+            kembali galat_parse(token, pos, "Niat tidak boleh kosong")
+        h = harap_newline(token, pos)
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        surah_list = []
+        ulangi selama lihat(token, pos)[0] != "EOF":
+            hasil = parse_surah(token, pos)
+            pos = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            surah_list = tambah(surah_list, hasil[0])
+        jika panjang(surah_list) == 0 maka:
+            kembali [[], pos, "Program harus memiliki minimal satu 'surah'"]
+        kembali [["program", niat, surah_list], pos, ""]
+
+    ayat parse_surah(token, pos):
+        jika tidak cocok_nama(token, pos, "surah") maka:
+            kembali galat_parse(token, pos, "Diharapkan 'surah'")
+        pos = pos + 1
+        jika lihat(token, pos)[0] != "NAMA" maka:
+            kembali galat_parse(token, pos, "Setelah 'surah' diharapkan nama surah")
+        nama = lihat(token, pos)[1]
+        pos = pos + 1
+        h = harap_op(token, pos, ":")
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        h = harap_newline(token, pos)
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        hasil = parse_blok(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        kembali [["surah", nama, hasil[0]], pos, ""]
+
+    ayat parse_blok(token, pos):
+        jika lihat(token, pos)[0] != "INDENT" maka:
+            kembali galat_parse(token, pos, "Diharapkan blok menjorok (indentasi)")
+        pos = pos + 1
+        pernyataan = []
+        ulangi selama lihat(token, pos)[0] != "DEDENT" dan lihat(token, pos)[0] != "EOF":
+            hasil = parse_pernyataan(token, pos)
+            pos = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            pernyataan = tambah(pernyataan, hasil[0])
+        jika lihat(token, pos)[0] == "DEDENT" maka:
+            pos = pos + 1
+        kembali [pernyataan, pos, ""]
+
+    ayat indeks_diikuti_samadengan(token, pos):
+        kedalaman = 0
+        i = pos + 1
+        ulangi selama i < panjang(token):
+            t = token[i]
+            jika t[0] == "OP" dan (t[1] == "[" atau t[1] == "(" atau t[1] == "{") maka:
+                kedalaman = kedalaman + 1
+            selain jika t[0] == "OP" dan (t[1] == "]" atau t[1] == ")" atau t[1] == "}") maka:
+                kedalaman = kedalaman - 1
+                jika kedalaman == 0 maka:
+                    jika i + 1 < panjang(token) maka:
+                        berikut = token[i + 1]
+                        kembali berikut[0] == "OP" dan berikut[1] == "="
+                    kembali salah
+            selain jika t[0] == "NEWLINE" atau t[0] == "EOF" maka:
+                kembali salah
+            i = i + 1
+        kembali salah
+
+    ayat parse_pernyataan(token, pos):
+        t = lihat(token, pos)
+        jika cocok_nama(token, pos, "ayat") maka:
+            kembali parse_ayat(token, pos)
+        jika cocok_nama(token, pos, "jika") maka:
+            kembali parse_jika(token, pos)
+        jika cocok_nama(token, pos, "ulangi") maka:
+            kembali parse_ulangi(token, pos)
+        jika cocok_nama(token, pos, "untuk") maka:
+            kembali parse_untuk_setiap(token, pos)
+        jika cocok_nama(token, pos, "tawakkal") maka:
+            kembali parse_tawakkal(token, pos)
+        jika cocok_nama(token, pos, "impor") maka:
+            pos = pos + 1
+            jika lihat(token, pos)[0] != "TEKS" maka:
+                kembali galat_parse(token, pos, "Setelah 'impor' diharapkan jalur berkas, mis. impor \"modul.ones\"")
+            jalur_impor = lihat(token, pos)[1]
+            pos = pos + 1
+            h = harap_newline(token, pos)
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            kembali [["impor", jalur_impor], pos, ""]
+        jika cocok_nama(token, pos, "amanah") maka:
+            pos = pos + 1
+            jika lihat(token, pos)[0] != "NAMA" maka:
+                kembali galat_parse(token, pos, "Setelah 'amanah' diharapkan nama variabel")
+            nama = lihat(token, pos)[1]
+            pos = pos + 1
+            wajib_halal = salah
+            jika cocok_op(token, pos, ":") maka:
+                pos = pos + 1
+                jika tidak cocok_nama(token, pos, "halal") maka:
+                    kembali galat_parse(token, pos, "Setelah ':' pada amanah hanya boleh 'halal'")
+                pos = pos + 1
+                wajib_halal = benar
+            h = harap_op(token, pos, "=")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            hasil = parse_expr(token, pos)
+            pos = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            h = harap_newline(token, pos)
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            kembali [["amanah", nama, hasil[0], wajib_halal], pos, ""]
+        jika cocok_nama(token, pos, "kembali") maka:
+            pos = pos + 1
+            jika lihat(token, pos)[0] == "NEWLINE" atau lihat(token, pos)[0] == "EOF" maka:
+                h = harap_newline(token, pos)
+                kembali [["kembali", []], h[1], h[2]]
+            hasil = parse_expr(token, pos)
+            pos = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            h = harap_newline(token, pos)
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            kembali [["kembali", hasil[0]], pos, ""]
+        jika cocok_nama(token, pos, "berhenti") maka:
+            h = harap_newline(token, pos + 1)
+            kembali [["berhenti"], h[1], h[2]]
+        jika cocok_nama(token, pos, "lanjut") maka:
+            h = harap_newline(token, pos + 1)
+            kembali [["lanjut"], h[1], h[2]]
+        jika t[0] == "NAMA" dan cocok_op(token, pos + 1, "[") dan indeks_diikuti_samadengan(token, pos) maka:
+            nama = t[1]
+            pos = pos + 2
+            hasil_kunci = parse_expr(token, pos)
+            pos = hasil_kunci[1]
+            jika hasil_kunci[2] != "" maka:
+                kembali hasil_kunci
+            h = harap_op(token, pos, "]")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            h = harap_op(token, pos, "=")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            hasil = parse_expr(token, pos)
+            pos = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            h = harap_newline(token, pos)
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            kembali [["tugas_indeks", nama, hasil_kunci[0], hasil[0]], pos, ""]
+        jika t[0] == "NAMA" dan cocok_op(token, pos + 1, "=") maka:
+            nama = t[1]
+            pos = pos + 2
+            hasil = parse_expr(token, pos)
+            pos = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            h = harap_newline(token, pos)
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            kembali [["tugas", nama, hasil[0]], pos, ""]
+        hasil = parse_expr(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        h = harap_newline(token, pos)
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        kembali [["expr", hasil[0]], pos, ""]
+
+    ayat parse_ayat(token, pos):
+        pos = pos + 1
+        jika lihat(token, pos)[0] != "NAMA" maka:
+            kembali galat_parse(token, pos, "Setelah 'ayat' diharapkan nama fungsi")
+        nama = lihat(token, pos)[1]
+        pos = pos + 1
+        parameter = []
+        jika cocok_op(token, pos, "(") maka:
+            pos = pos + 1
+            jika tidak cocok_op(token, pos, ")") maka:
+                selesai = salah
+                ulangi selama tidak selesai:
+                    jika lihat(token, pos)[0] != "NAMA" maka:
+                        kembali galat_parse(token, pos, "Diharapkan nama parameter")
+                    parameter = tambah(parameter, lihat(token, pos)[1])
+                    pos = pos + 1
+                    jika cocok_op(token, pos, ",") maka:
+                        pos = pos + 1
+                    selain:
+                        selesai = benar
+            h = harap_op(token, pos, ")")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+        h = harap_op(token, pos, ":")
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        h = harap_newline(token, pos)
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        hasil = parse_blok(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        kembali [["ayat", nama, parameter, hasil[0]], pos, ""]
+
+    ayat parse_jika(token, pos):
+        pos = pos + 1
+        hasil = parse_expr(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        jika tidak cocok_nama(token, pos, "maka") maka:
+            kembali galat_parse(token, pos, "Setelah kondisi 'jika' diharapkan 'maka'")
+        pos = pos + 1
+        h = harap_op(token, pos, ":")
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        h = harap_newline(token, pos)
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        blok = parse_blok(token, pos)
+        pos = blok[1]
+        jika blok[2] != "" maka:
+            kembali blok
+        cabang = [[hasil[0], blok[0]]]
+        selain_blok = []
+        ada_selain = salah
+        ulangi selama cocok_nama(token, pos, "selain"):
+            pos = pos + 1
+            jika cocok_nama(token, pos, "jika") maka:
+                pos = pos + 1
+                hasil2 = parse_expr(token, pos)
+                pos = hasil2[1]
+                jika hasil2[2] != "" maka:
+                    kembali hasil2
+                jika tidak cocok_nama(token, pos, "maka") maka:
+                    kembali galat_parse(token, pos, "Setelah kondisi 'selain jika' diharapkan 'maka'")
+                pos = pos + 1
+                h = harap_op(token, pos, ":")
+                pos = h[1]
+                jika h[2] != "" maka:
+                    kembali [[], pos, h[2]]
+                h = harap_newline(token, pos)
+                pos = h[1]
+                jika h[2] != "" maka:
+                    kembali [[], pos, h[2]]
+                blok2 = parse_blok(token, pos)
+                pos = blok2[1]
+                jika blok2[2] != "" maka:
+                    kembali blok2
+                cabang = tambah(cabang, [hasil2[0], blok2[0]])
+            selain:
+                h = harap_op(token, pos, ":")
+                pos = h[1]
+                jika h[2] != "" maka:
+                    kembali [[], pos, h[2]]
+                h = harap_newline(token, pos)
+                pos = h[1]
+                jika h[2] != "" maka:
+                    kembali [[], pos, h[2]]
+                blok3 = parse_blok(token, pos)
+                pos = blok3[1]
+                jika blok3[2] != "" maka:
+                    kembali blok3
+                selain_blok = blok3[0]
+                ada_selain = benar
+                berhenti
+        kembali [["jika", cabang, selain_blok, ada_selain], pos, ""]
+
+    ayat parse_ulangi(token, pos):
+        pos = pos + 1
+        jika cocok_nama(token, pos, "selama") maka:
+            pos = pos + 1
+            hasil = parse_expr(token, pos)
+            pos = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            h = harap_op(token, pos, ":")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            h = harap_newline(token, pos)
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            blok = parse_blok(token, pos)
+            pos = blok[1]
+            jika blok[2] != "" maka:
+                kembali blok
+            kembali [["ulangi_selama", hasil[0], blok[0]], pos, ""]
+        jika lihat(token, pos)[0] == "NAMA" dan cocok_nama(token, pos + 1, "dalam") maka:
+            nama = lihat(token, pos)[1]
+            pos = pos + 2
+            hasil = parse_expr(token, pos)
+            pos = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            h = harap_op(token, pos, ":")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            h = harap_newline(token, pos)
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            blok = parse_blok(token, pos)
+            pos = blok[1]
+            jika blok[2] != "" maka:
+                kembali blok
+            kembali [["ulangi_dalam", nama, hasil[0], blok[0]], pos, ""]
+        hasil = parse_expr(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        jika tidak cocok_nama(token, pos, "kali") maka:
+            kembali galat_parse(token, pos, "Setelah jumlah 'ulangi' diharapkan 'kali'")
+        pos = pos + 1
+        h = harap_op(token, pos, ":")
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        h = harap_newline(token, pos)
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        blok = parse_blok(token, pos)
+        pos = blok[1]
+        jika blok[2] != "" maka:
+            kembali blok
+        kembali [["ulangi_kali", hasil[0], blok[0]], pos, ""]
+
+    ayat parse_untuk_setiap(token, pos):
+        pos = pos + 1
+        jika tidak cocok_nama(token, pos, "setiap") maka:
+            kembali galat_parse(token, pos, "Setelah 'untuk' diharapkan 'setiap'")
+        pos = pos + 1
+        jika lihat(token, pos)[0] != "NAMA" maka:
+            kembali galat_parse(token, pos, "Setelah 'untuk setiap' diharapkan nama variabel")
+        nama = lihat(token, pos)[1]
+        pos = pos + 1
+        jika tidak cocok_nama(token, pos, "dalam") maka:
+            kembali galat_parse(token, pos, "Setelah nama variabel diharapkan 'dalam'")
+        pos = pos + 1
+        hasil = parse_expr(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        h = harap_op(token, pos, ":")
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        h = harap_newline(token, pos)
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        blok = parse_blok(token, pos)
+        pos = blok[1]
+        jika blok[2] != "" maka:
+            kembali blok
+        kembali [["ulangi_dalam", nama, hasil[0], blok[0]], pos, ""]
+
+    ayat parse_tawakkal(token, pos):
+        pos = pos + 1
+        h = harap_op(token, pos, ":")
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        h = harap_newline(token, pos)
+        pos = h[1]
+        jika h[2] != "" maka:
+            kembali [[], pos, h[2]]
+        blok = parse_blok(token, pos)
+        pos = blok[1]
+        jika blok[2] != "" maka:
+            kembali blok
+        nama_galat = ""
+        penangan = []
+        ada_penangan = salah
+        jika cocok_nama(token, pos, "jika_gagal") maka:
+            pos = pos + 1
+            jika lihat(token, pos)[0] == "NAMA" maka:
+                nama_galat = lihat(token, pos)[1]
+                pos = pos + 1
+            h = harap_op(token, pos, ":")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            h = harap_newline(token, pos)
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            blok2 = parse_blok(token, pos)
+            pos = blok2[1]
+            jika blok2[2] != "" maka:
+                kembali blok2
+            penangan = blok2[0]
+            ada_penangan = benar
+        kembali [["tawakkal", blok[0], nama_galat, penangan, ada_penangan], pos, ""]
+
+    tafsir: ---------- parser ekspresi ----------
+    ayat parse_expr(token, pos):
+        kembali parse_atau(token, pos)
+
+    ayat parse_atau(token, pos):
+        hasil = parse_dan(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        kiri = hasil[0]
+        ulangi selama cocok_nama(token, pos, "atau"):
+            pos = pos + 1
+            kanan = parse_dan(token, pos)
+            pos = kanan[1]
+            jika kanan[2] != "" maka:
+                kembali kanan
+            kiri = ["atau", kiri, kanan[0]]
+        kembali [kiri, pos, ""]
+
+    ayat parse_dan(token, pos):
+        hasil = parse_banding(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        kiri = hasil[0]
+        ulangi selama cocok_nama(token, pos, "dan"):
+            pos = pos + 1
+            kanan = parse_banding(token, pos)
+            pos = kanan[1]
+            jika kanan[2] != "" maka:
+                kembali kanan
+            kiri = ["dan", kiri, kanan[0]]
+        kembali [kiri, pos, ""]
+
+    ayat adalah_op_banding(op):
+        kembali op == "==" atau op == "!=" atau op == "<" atau op == "<=" atau op == ">" atau op == ">="
+
+    ayat parse_banding(token, pos):
+        hasil = parse_jumlah(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        kiri = hasil[0]
+        ulangi selama lihat(token, pos)[0] == "OP" dan adalah_op_banding(lihat(token, pos)[1]):
+            op = lihat(token, pos)[1]
+            pos = pos + 1
+            kanan = parse_jumlah(token, pos)
+            pos = kanan[1]
+            jika kanan[2] != "" maka:
+                kembali kanan
+            kiri = ["banding", op, kiri, kanan[0]]
+        kembali [kiri, pos, ""]
+
+    ayat parse_jumlah(token, pos):
+        hasil = parse_kali(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        kiri = hasil[0]
+        ulangi selama cocok_op(token, pos, "+") atau cocok_op(token, pos, "-"):
+            op = lihat(token, pos)[1]
+            pos = pos + 1
+            kanan = parse_kali(token, pos)
+            pos = kanan[1]
+            jika kanan[2] != "" maka:
+                kembali kanan
+            kiri = ["hitung", op, kiri, kanan[0]]
+        kembali [kiri, pos, ""]
+
+    ayat parse_kali(token, pos):
+        hasil = parse_uner(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        kiri = hasil[0]
+        ulangi selama cocok_op(token, pos, "*") atau cocok_op(token, pos, "/") atau cocok_op(token, pos, "//") atau cocok_op(token, pos, "%"):
+            op = lihat(token, pos)[1]
+            pos = pos + 1
+            kanan = parse_uner(token, pos)
+            pos = kanan[1]
+            jika kanan[2] != "" maka:
+                kembali kanan
+            kiri = ["hitung", op, kiri, kanan[0]]
+        kembali [kiri, pos, ""]
+
+    ayat parse_uner(token, pos):
+        jika cocok_nama(token, pos, "tidak") maka:
+            hasil = parse_uner(token, pos + 1)
+            jika hasil[2] != "" maka:
+                kembali hasil
+            kembali [["tidak", hasil[0]], hasil[1], ""]
+        jika cocok_op(token, pos, "-") maka:
+            hasil = parse_uner(token, pos + 1)
+            jika hasil[2] != "" maka:
+                kembali hasil
+            kembali [["negatif", hasil[0]], hasil[1], ""]
+        kembali parse_pasca(token, pos)
+
+    ayat parse_pasca(token, pos):
+        hasil = parse_atom(token, pos)
+        pos = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil
+        node = hasil[0]
+        selesai = salah
+        ulangi selama tidak selesai:
+            jika cocok_op(token, pos, "(") maka:
+                pos = pos + 1
+                argumen = []
+                jika tidak cocok_op(token, pos, ")") maka:
+                    lagi = benar
+                    ulangi selama lagi:
+                        arg = parse_expr(token, pos)
+                        pos = arg[1]
+                        jika arg[2] != "" maka:
+                            kembali arg
+                        argumen = tambah(argumen, arg[0])
+                        jika cocok_op(token, pos, ",") maka:
+                            pos = pos + 1
+                        selain:
+                            lagi = salah
+                h = harap_op(token, pos, ")")
+                pos = h[1]
+                jika h[2] != "" maka:
+                    kembali [[], pos, h[2]]
+                node = ["panggil", node, argumen]
+            selain jika cocok_op(token, pos, "[") maka:
+                pos = pos + 1
+                indeks = parse_expr(token, pos)
+                pos = indeks[1]
+                jika indeks[2] != "" maka:
+                    kembali indeks
+                h = harap_op(token, pos, "]")
+                pos = h[1]
+                jika h[2] != "" maka:
+                    kembali [[], pos, h[2]]
+                node = ["indeks", node, indeks[0]]
+            selain jika cocok_op(token, pos, ".") maka:
+                pos = pos + 1
+                jika lihat(token, pos)[0] != "NAMA" maka:
+                    kembali galat_parse(token, pos, "Setelah '.' diharapkan nama atribut")
+                atribut = lihat(token, pos)[1]
+                pos = pos + 1
+                node = ["atribut", node, atribut]
+            selain:
+                selesai = benar
+        kembali [node, pos, ""]
+
+    ayat parse_atom(token, pos):
+        t = lihat(token, pos)
+        jika t[0] == "ANGKA" maka:
+            kembali [["angka", t[1]], pos + 1, ""]
+        jika t[0] == "TEKS" maka:
+            kembali [["teks", t[1]], pos + 1, ""]
+        jika t[0] == "NAMA" maka:
+            jika t[1] == "benar" maka:
+                kembali [["benar", benar], pos + 1, ""]
+            jika t[1] == "salah" maka:
+                kembali [["benar", salah], pos + 1, ""]
+            kembali [["nama", t[1]], pos + 1, ""]
+        jika cocok_op(token, pos, "(") maka:
+            hasil = parse_expr(token, pos + 1)
+            pos = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            h = harap_op(token, pos, ")")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            kembali [hasil[0], pos, ""]
+        jika cocok_op(token, pos, "[") maka:
+            pos = pos + 1
+            elemen = []
+            jika tidak cocok_op(token, pos, "]") maka:
+                lagi = benar
+                ulangi selama lagi:
+                    e = parse_expr(token, pos)
+                    pos = e[1]
+                    jika e[2] != "" maka:
+                        kembali e
+                    elemen = tambah(elemen, e[0])
+                    jika cocok_op(token, pos, ",") maka:
+                        pos = pos + 1
+                    selain:
+                        lagi = salah
+            h = harap_op(token, pos, "]")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            kembali [["daftar", elemen], pos, ""]
+        jika cocok_op(token, pos, "{") maka:
+            pos = pos + 1
+            pasangan = []
+            jika tidak cocok_op(token, pos, "}") maka:
+                lagi = benar
+                ulangi selama lagi:
+                    kunci = parse_expr(token, pos)
+                    pos = kunci[1]
+                    jika kunci[2] != "" maka:
+                        kembali kunci
+                    h = harap_op(token, pos, ":")
+                    pos = h[1]
+                    jika h[2] != "" maka:
+                        kembali [[], pos, h[2]]
+                    nilai = parse_expr(token, pos)
+                    pos = nilai[1]
+                    jika nilai[2] != "" maka:
+                        kembali nilai
+                    pasangan = tambah(pasangan, [kunci[0], nilai[0]])
+                    jika cocok_op(token, pos, ",") maka:
+                        pos = pos + 1
+                        jika cocok_op(token, pos, "}") maka:
+                            lagi = salah
+                    selain:
+                        lagi = salah
+            h = harap_op(token, pos, "}")
+            pos = h[1]
+            jika h[2] != "" maka:
+                kembali [[], pos, h[2]]
+            kembali [["kamus", pasangan], pos, ""]
+        kembali galat_parse(token, pos, "Ekspresi tidak dikenal: " + teks(t[1]))
+
+    tafsir: ---------- lingkungan variabel ----------
+    tafsir: Lingkungan adalah daftar entri [nama, nilai, amanah].
+    tafsir: Keadaan mesin: [global, hisab, daftar_ayat, argumen, diimpor, direktori].
+    ayat env_cari(env, nama):
+        ulangi entri dalam env:
+            jika entri[0] == nama maka:
+                kembali entri
+        kembali []
+
+    ayat env_tanpa(env, nama):
+        hasil = []
+        ulangi entri dalam env:
+            jika entri[0] != nama maka:
+                hasil = tambah(hasil, entri)
+        kembali hasil
+
+    ayat env_tetapkan(lokal, keadaan, nama, nilai, sebagai_amanah, tingkat_global):
+        tafsir: Mengembalikan [lokal_baru, keadaan_baru, galat].
+        global_env = keadaan[0]
+        ada_lokal = env_cari(lokal, nama)
+        ada_global = env_cari(global_env, nama)
+        jika panjang(ada_lokal) > 0 dan ada_lokal[2] maka:
+            kembali [lokal, keadaan, "'" + nama + "' adalah amanah dan tidak boleh diubah"]
+        jika tingkat_global dan panjang(ada_global) > 0 dan ada_global[2] maka:
+            kembali [lokal, keadaan, "'" + nama + "' adalah amanah dan tidak boleh diubah"]
+        jika tidak tingkat_global dan panjang(ada_lokal) == 0 dan panjang(ada_global) > 0 dan ada_global[2] maka:
+            kembali [lokal, keadaan, "'" + nama + "' adalah amanah dan tidak boleh diubah"]
+        jika sebagai_amanah maka:
+            jika tingkat_global dan panjang(ada_global) > 0 maka:
+                kembali [lokal, keadaan, "'" + nama + "' sudah dideklarasikan"]
+            jika tidak tingkat_global dan panjang(ada_lokal) > 0 maka:
+                kembali [lokal, keadaan, "'" + nama + "' sudah dideklarasikan"]
+        jika tingkat_global maka:
+            global_baru = tambah(env_tanpa(global_env, nama), [nama, nilai, sebagai_amanah])
+            kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5]], ""]
+        lokal_baru = tambah(env_tanpa(lokal, nama), [nama, nilai, sebagai_amanah])
+        kembali [lokal_baru, keadaan, ""]
+
+    ayat env_ganti_nilai(lokal, keadaan, nama, nilai_baru):
+        tafsir: Ganti nilai variabel di tempat ia ditemukan (lokal dulu,
+        tafsir: lalu global), mempertahankan status amanahnya.
+        ada_lokal = env_cari(lokal, nama)
+        jika panjang(ada_lokal) > 0 maka:
+            lokal_baru = tambah(env_tanpa(lokal, nama), [nama, nilai_baru, ada_lokal[2]])
+            kembali [lokal_baru, keadaan]
+        ada_global = env_cari(keadaan[0], nama)
+        global_baru = tambah(env_tanpa(keadaan[0], nama), [nama, nilai_baru, ada_global[2]])
+        kembali [lokal, [global_baru, keadaan[1], keadaan[2], keadaan[3], keadaan[4], keadaan[5]]]
+
+    ayat cari_variabel(lokal, keadaan, nama):
+        ada = env_cari(lokal, nama)
+        jika panjang(ada) > 0 maka:
+            kembali ada
+        kembali env_cari(keadaan[0], nama)
+
+    tafsir: ---------- eksekusi pernyataan ----------
+    tafsir: exec_* mengembalikan [lokal, keadaan, sinyal, nilai] dengan
+    tafsir: sinyal "normal" / "kembali" / "berhenti" / "lanjut" / "galat".
+    tafsir: Pada sinyal galat, nilai adalah teks pesan galat.
+    ayat hasil_normal(lokal, keadaan):
+        kembali [lokal, keadaan, "normal", nilai_kosong()]
+
+    ayat hasil_galat(lokal, keadaan, pesan):
+        kembali [lokal, keadaan, "galat", nilai_teks(pesan)]
+
+    ayat exec_blok(blok, lokal, keadaan, tingkat_global):
+        ulangi pernyataan dalam blok:
+            hasil = exec_pernyataan(pernyataan, lokal, keadaan, tingkat_global)
+            lokal = hasil[0]
+            keadaan = hasil[1]
+            jika hasil[2] != "normal" maka:
+                kembali hasil
+        kembali hasil_normal(lokal, keadaan)
+
+    ayat exec_pernyataan(node, lokal, keadaan, tingkat_global):
+        jenis = node[0]
+        jika jenis == "ayat" maka:
+            kembali hasil_normal(lokal, keadaan)
+        jika jenis == "impor" maka:
+            kembali exec_impor(node[1], lokal, keadaan)
+        jika jenis == "tugas" maka:
+            hasil = eval_expr(node[2], lokal, keadaan)
+            keadaan = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil_galat(lokal, keadaan, hasil[2])
+            tetapkan = env_tetapkan(lokal, keadaan, node[1], hasil[0], salah, tingkat_global)
+            jika tetapkan[2] != "" maka:
+                kembali hasil_galat(tetapkan[0], tetapkan[1], tetapkan[2])
+            kembali hasil_normal(tetapkan[0], tetapkan[1])
+        jika jenis == "amanah" maka:
+            hasil = eval_expr(node[2], lokal, keadaan)
+            keadaan = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil_galat(lokal, keadaan, hasil[2])
+            jika node[3] dan hasil[0][2] maka:
+                kembali hasil_galat(lokal, keadaan, "Data haram tidak boleh masuk amanah halal '" + node[1] + "'. Bersihkan dulu dengan taubat()")
+            tetapkan = env_tetapkan(lokal, keadaan, node[1], hasil[0], benar, tingkat_global)
+            jika tetapkan[2] != "" maka:
+                kembali hasil_galat(tetapkan[0], tetapkan[1], tetapkan[2])
+            kembali hasil_normal(tetapkan[0], tetapkan[1])
+        jika jenis == "tugas_indeks" maka:
+            kembali exec_tugas_indeks(node, lokal, keadaan, tingkat_global)
+        jika jenis == "expr" maka:
+            hasil = eval_expr(node[1], lokal, keadaan)
+            keadaan = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil_galat(lokal, keadaan, hasil[2])
+            kembali hasil_normal(lokal, keadaan)
+        jika jenis == "jika" maka:
+            ulangi cabang dalam node[1]:
+                hasil = eval_expr(cabang[0], lokal, keadaan)
+                keadaan = hasil[1]
+                jika hasil[2] != "" maka:
+                    kembali hasil_galat(lokal, keadaan, hasil[2])
+                jika kebenaran(hasil[0]) maka:
+                    kembali exec_blok(cabang[1], lokal, keadaan, tingkat_global)
+            jika node[3] maka:
+                kembali exec_blok(node[2], lokal, keadaan, tingkat_global)
+            kembali hasil_normal(lokal, keadaan)
+        jika jenis == "ulangi_kali" maka:
+            hasil = eval_expr(node[1], lokal, keadaan)
+            keadaan = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil_galat(lokal, keadaan, hasil[2])
+            jika tidak adalah_angka_jenis(hasil[0]) maka:
+                kembali hasil_galat(lokal, keadaan, "'ulangi ... kali' membutuhkan angka")
+            i = 0
+            ulangi selama i < angka_dari(hasil[0]):
+                jalan = exec_blok(node[2], lokal, keadaan, tingkat_global)
+                lokal = jalan[0]
+                keadaan = jalan[1]
+                jika jalan[2] == "berhenti" maka:
+                    kembali hasil_normal(lokal, keadaan)
+                jika jalan[2] != "normal" dan jalan[2] != "lanjut" maka:
+                    kembali jalan
+                i = i + 1
+            kembali hasil_normal(lokal, keadaan)
+        jika jenis == "ulangi_selama" maka:
+            selesai = salah
+            ulangi selama tidak selesai:
+                hasil = eval_expr(node[1], lokal, keadaan)
+                keadaan = hasil[1]
+                jika hasil[2] != "" maka:
+                    kembali hasil_galat(lokal, keadaan, hasil[2])
+                jika tidak kebenaran(hasil[0]) maka:
+                    selesai = benar
+                selain:
+                    jalan = exec_blok(node[2], lokal, keadaan, tingkat_global)
+                    lokal = jalan[0]
+                    keadaan = jalan[1]
+                    jika jalan[2] == "berhenti" maka:
+                        selesai = benar
+                    selain jika jalan[2] != "normal" dan jalan[2] != "lanjut" maka:
+                        kembali jalan
+            kembali hasil_normal(lokal, keadaan)
+        jika jenis == "ulangi_dalam" maka:
+            hasil = eval_expr(node[2], lokal, keadaan)
+            keadaan = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil_galat(lokal, keadaan, hasil[2])
+            wadah = hasil[0]
+            elemen_list = []
+            jika wadah[0] == "daftar" maka:
+                elemen_list = wadah[1]
+            selain jika wadah[0] == "kamus" maka:
+                ulangi pasangan dalam wadah[1]:
+                    elemen_list = tambah(elemen_list, dengan_haram(pasangan[0], pasangan[0][2] atau wadah[2]))
+            selain jika wadah[0] == "teks" maka:
+                i = 0
+                ulangi selama i < panjang(wadah[1]):
+                    elemen_list = tambah(elemen_list, ["teks", wadah[1][i], wadah[2]])
+                    i = i + 1
+            selain:
+                kembali hasil_galat(lokal, keadaan, "'untuk setiap ... dalam ...' membutuhkan daftar, kamus, atau teks")
+            ulangi elemen dalam elemen_list:
+                tetapkan = env_tetapkan(lokal, keadaan, node[1], elemen, salah, tingkat_global)
+                lokal = tetapkan[0]
+                keadaan = tetapkan[1]
+                jika tetapkan[2] != "" maka:
+                    kembali hasil_galat(lokal, keadaan, tetapkan[2])
+                jalan = exec_blok(node[3], lokal, keadaan, tingkat_global)
+                lokal = jalan[0]
+                keadaan = jalan[1]
+                jika jalan[2] == "berhenti" maka:
+                    kembali hasil_normal(lokal, keadaan)
+                jika jalan[2] != "normal" dan jalan[2] != "lanjut" maka:
+                    kembali jalan
+            kembali hasil_normal(lokal, keadaan)
+        jika jenis == "kembali" maka:
+            jika panjang(node[1]) == 0 maka:
+                kembali [lokal, keadaan, "kembali", nilai_kosong()]
+            hasil = eval_expr(node[1], lokal, keadaan)
+            keadaan = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil_galat(lokal, keadaan, hasil[2])
+            kembali [lokal, keadaan, "kembali", hasil[0]]
+        jika jenis == "berhenti" maka:
+            kembali [lokal, keadaan, "berhenti", nilai_kosong()]
+        jika jenis == "lanjut" maka:
+            kembali [lokal, keadaan, "lanjut", nilai_kosong()]
+        jika jenis == "tawakkal" maka:
+            jalan = exec_blok(node[1], lokal, keadaan, tingkat_global)
+            lokal = jalan[0]
+            keadaan = jalan[1]
+            jika jalan[2] != "galat" maka:
+                kembali jalan
+            jika node[4] maka:
+                jika node[2] != "" maka:
+                    tetapkan = env_tetapkan(lokal, keadaan, node[2], jalan[3], salah, tingkat_global)
+                    lokal = tetapkan[0]
+                    keadaan = tetapkan[1]
+                    jika tetapkan[2] != "" maka:
+                        kembali hasil_galat(lokal, keadaan, tetapkan[2])
+                kembali exec_blok(node[3], lokal, keadaan, tingkat_global)
+            ucap("Tawakkal: " + jalan[3][1])
+            kembali hasil_normal(lokal, keadaan)
+        kembali hasil_galat(lokal, keadaan, "Pernyataan tidak dikenal: " + jenis)
+
+    ayat exec_tugas_indeks(node, lokal, keadaan, tingkat_global):
+        nama = node[1]
+        ada = cari_variabel(lokal, keadaan, nama)
+        jika panjang(ada) == 0 maka:
+            kembali hasil_galat(lokal, keadaan, "Variabel '" + nama + "' belum dideklarasikan")
+        jika ada[2] maka:
+            kembali hasil_galat(lokal, keadaan, "'" + nama + "' adalah amanah dan isinya tidak boleh diubah")
+        wadah = ada[1]
+        hasil_kunci = eval_expr(node[2], lokal, keadaan)
+        keadaan = hasil_kunci[1]
+        jika hasil_kunci[2] != "" maka:
+            kembali hasil_galat(lokal, keadaan, hasil_kunci[2])
+        hasil = eval_expr(node[3], lokal, keadaan)
+        keadaan = hasil[1]
+        jika hasil[2] != "" maka:
+            kembali hasil_galat(lokal, keadaan, hasil[2])
+        kunci = hasil_kunci[0]
+        nilai = hasil[0]
+        status_haram = wadah[2] atau nilai[2] atau kunci[2]
+        jika wadah[0] == "kamus" maka:
+            pasangan_baru = []
+            ulangi pasangan dalam wadah[1]:
+                jika tidak sama_nilai(pasangan[0], kunci) maka:
+                    pasangan_baru = tambah(pasangan_baru, pasangan)
+            pasangan_baru = tambah(pasangan_baru, [kunci, nilai])
+            ganti = env_ganti_nilai(lokal, keadaan, nama, ["kamus", pasangan_baru, status_haram])
+            kembali hasil_normal(ganti[0], ganti[1])
+        jika wadah[0] == "daftar" maka:
+            jika tidak adalah_angka_jenis(kunci) maka:
+                kembali hasil_galat(lokal, keadaan, "Indeks daftar harus angka")
+            indeks = angka_dari(kunci)
+            jika indeks < 0 maka:
+                indeks = panjang(wadah[1]) + indeks
+            jika indeks < 0 atau indeks >= panjang(wadah[1]) maka:
+                kembali hasil_galat(lokal, keadaan, "Indeks di luar jangkauan daftar")
+            elemen_baru = []
+            i = 0
+            ulangi selama i < panjang(wadah[1]):
+                jika i == indeks maka:
+                    elemen_baru = tambah(elemen_baru, nilai)
+                selain:
+                    elemen_baru = tambah(elemen_baru, wadah[1][i])
+                i = i + 1
+            ganti = env_ganti_nilai(lokal, keadaan, nama, ["daftar", elemen_baru, status_haram])
+            kembali hasil_normal(ganti[0], ganti[1])
+        kembali hasil_galat(lokal, keadaan, "'" + nama + "' bukan kamus/daftar, tidak bisa diisi per kunci")
+
+    tafsir: ---------- evaluasi ekspresi ----------
+    tafsir: eval_* mengembalikan [nilai, keadaan, galat].
+    ayat eval_galat(keadaan, pesan):
+        kembali [nilai_kosong(), keadaan, pesan]
+
+    ayat eval_expr(node, lokal, keadaan):
+        jenis = node[0]
+        jika jenis == "angka" maka:
+            kembali [nilai_angka(node[1]), keadaan, ""]
+        jika jenis == "teks" maka:
+            kembali [nilai_teks(node[1]), keadaan, ""]
+        jika jenis == "benar" maka:
+            kembali [nilai_benar(node[1]), keadaan, ""]
+        jika jenis == "daftar" maka:
+            elemen = []
+            status_haram = salah
+            ulangi e dalam node[1]:
+                hasil = eval_expr(e, lokal, keadaan)
+                keadaan = hasil[1]
+                jika hasil[2] != "" maka:
+                    kembali hasil
+                elemen = tambah(elemen, hasil[0])
+                status_haram = status_haram atau hasil[0][2]
+            kembali [["daftar", elemen, status_haram], keadaan, ""]
+        jika jenis == "kamus" maka:
+            pasangan = []
+            status_haram = salah
+            ulangi p dalam node[1]:
+                hasil_kunci = eval_expr(p[0], lokal, keadaan)
+                keadaan = hasil_kunci[1]
+                jika hasil_kunci[2] != "" maka:
+                    kembali hasil_kunci
+                jika hasil_kunci[0][0] != "teks" dan hasil_kunci[0][0] != "angka" dan hasil_kunci[0][0] != "benar" maka:
+                    kembali eval_galat(keadaan, "Kunci kamus harus teks atau angka")
+                hasil_nilai = eval_expr(p[1], lokal, keadaan)
+                keadaan = hasil_nilai[1]
+                jika hasil_nilai[2] != "" maka:
+                    kembali hasil_nilai
+                pasangan = tambah(pasangan, [hasil_kunci[0], hasil_nilai[0]])
+                status_haram = status_haram atau hasil_kunci[0][2] atau hasil_nilai[0][2]
+            kembali [["kamus", pasangan, status_haram], keadaan, ""]
+        jika jenis == "nama" maka:
+            ada = cari_variabel(lokal, keadaan, node[1])
+            jika panjang(ada) == 0 maka:
+                kembali eval_galat(keadaan, "Variabel '" + node[1] + "' belum dideklarasikan")
+            kembali [ada[1], keadaan, ""]
+        jika jenis == "tidak" maka:
+            hasil = eval_expr(node[1], lokal, keadaan)
+            jika hasil[2] != "" maka:
+                kembali hasil
+            kembali [nilai_benar(tidak kebenaran(hasil[0])), hasil[1], ""]
+        jika jenis == "negatif" maka:
+            hasil = eval_expr(node[1], lokal, keadaan)
+            jika hasil[2] != "" maka:
+                kembali hasil
+            jika tidak adalah_angka_jenis(hasil[0]) maka:
+                kembali eval_galat(hasil[1], "Tanda '-' hanya untuk angka")
+            kembali [["angka", 0 - angka_dari(hasil[0]), hasil[0][2]], hasil[1], ""]
+        jika jenis == "dan" maka:
+            kiri = eval_expr(node[1], lokal, keadaan)
+            jika kiri[2] != "" maka:
+                kembali kiri
+            jika tidak kebenaran(kiri[0]) maka:
+                kembali [nilai_benar(salah), kiri[1], ""]
+            kanan = eval_expr(node[2], lokal, kiri[1])
+            jika kanan[2] != "" maka:
+                kembali kanan
+            kembali [nilai_benar(kebenaran(kanan[0])), kanan[1], ""]
+        jika jenis == "atau" maka:
+            kiri = eval_expr(node[1], lokal, keadaan)
+            jika kiri[2] != "" maka:
+                kembali kiri
+            jika kebenaran(kiri[0]) maka:
+                kembali [nilai_benar(benar), kiri[1], ""]
+            kanan = eval_expr(node[2], lokal, kiri[1])
+            jika kanan[2] != "" maka:
+                kembali kanan
+            kembali [nilai_benar(kebenaran(kanan[0])), kanan[1], ""]
+        jika jenis == "banding" maka:
+            kiri = eval_expr(node[2], lokal, keadaan)
+            jika kiri[2] != "" maka:
+                kembali kiri
+            kanan = eval_expr(node[3], lokal, kiri[1])
+            jika kanan[2] != "" maka:
+                kembali kanan
+            hasil = bandingkan(node[1], kiri[0], kanan[0])
+            jika hasil[1] != "" maka:
+                kembali eval_galat(kanan[1], hasil[1])
+            kembali [nilai_benar(hasil[0]), kanan[1], ""]
+        jika jenis == "hitung" maka:
+            kiri = eval_expr(node[2], lokal, keadaan)
+            jika kiri[2] != "" maka:
+                kembali kiri
+            kanan = eval_expr(node[3], lokal, kiri[1])
+            jika kanan[2] != "" maka:
+                kembali kanan
+            hasil = hitung(node[1], kiri[0], kanan[0])
+            jika hasil[1] != "" maka:
+                kembali eval_galat(kanan[1], hasil[1])
+            kembali [hasil[0], kanan[1], ""]
+        jika jenis == "indeks" maka:
+            wadah_hasil = eval_expr(node[1], lokal, keadaan)
+            jika wadah_hasil[2] != "" maka:
+                kembali wadah_hasil
+            indeks_hasil = eval_expr(node[2], lokal, wadah_hasil[1])
+            jika indeks_hasil[2] != "" maka:
+                kembali indeks_hasil
+            hasil = ambil_indeks(wadah_hasil[0], indeks_hasil[0])
+            jika hasil[1] != "" maka:
+                kembali eval_galat(indeks_hasil[1], hasil[1])
+            kembali [hasil[0], indeks_hasil[1], ""]
+        jika jenis == "atribut" maka:
+            jika node[1][0] == "nama" dan node[1][1] == "hisab" dan node[2] == "catat" maka:
+                kembali [["fungsi_bawaan", "hisab.catat", salah], keadaan, ""]
+            kembali eval_galat(keadaan, "Atribut '" + node[2] + "' tidak dikenal")
+        jika jenis == "panggil" maka:
+            kembali eval_panggil(node, lokal, keadaan)
+        kembali eval_galat(keadaan, "Ekspresi tidak dikenal: " + jenis)
+
+    ayat bandingkan(op, a, b):
+        tafsir: Mengembalikan [hasil_benar_salah, galat].
+        jika op == "==" maka:
+            kembali [sama_nilai(a, b), ""]
+        jika op == "!=" maka:
+            kembali [tidak sama_nilai(a, b), ""]
+        jika adalah_angka_jenis(a) dan adalah_angka_jenis(b) maka:
+            x = angka_dari(a)
+            y = angka_dari(b)
+        selain jika a[0] == "teks" dan b[0] == "teks" maka:
+            x = a[1]
+            y = b[1]
+        selain:
+            kembali [salah, "Tidak bisa membandingkan " + a[0] + " " + op + " " + b[0]]
+        jika op == "<" maka:
+            kembali [x < y, ""]
+        jika op == "<=" maka:
+            kembali [x <= y, ""]
+        jika op == ">" maka:
+            kembali [x > y, ""]
+        kembali [x >= y, ""]
+
+    ayat hitung(op, a, b):
+        tafsir: Mengembalikan [nilai, galat]. Aritmetika didelegasikan ke
+        tafsir: operator runtime yang sedang menjalankan interpreter ini,
+        tafsir: jadi 1/8 dan pembulatan persis sama dengan runtime itu.
+        status_haram = a[2] atau b[2]
+        jika op == "+" dan (a[0] == "teks" atau b[0] == "teks") maka:
+            kembali [["teks", polos(format_nilai(a) + format_nilai(b)), status_haram], ""]
+        jika op == "+" dan a[0] == "daftar" dan b[0] == "daftar" maka:
+            kembali [["daftar", a[1] + b[1], status_haram], ""]
+        jika tidak adalah_angka_jenis(a) atau tidak adalah_angka_jenis(b) maka:
+            kembali [nilai_kosong(), "Operator '" + op + "' membutuhkan angka"]
+        x = angka_dari(a)
+        y = angka_dari(b)
+        jika (op == "/" atau op == "//" atau op == "%") dan y == 0 maka:
+            kembali [nilai_kosong(), "Pembagian dengan nol"]
+        hasil = 0
+        jika op == "+" maka:
+            hasil = x + y
+        selain jika op == "-" maka:
+            hasil = x - y
+        selain jika op == "*" maka:
+            hasil = x * y
+        selain jika op == "/" maka:
+            hasil = x / y
+        selain jika op == "//" maka:
+            hasil = x // y
+        selain jika op == "%" maka:
+            hasil = x % y
+        kembali [["angka", polos(hasil), status_haram], ""]
+
+    ayat ambil_indeks(wadah, indeks):
+        tafsir: Mengembalikan [nilai, galat].
+        jika wadah[0] == "kamus" maka:
+            ulangi pasangan dalam wadah[1]:
+                jika sama_nilai(pasangan[0], indeks) maka:
+                    elemen = pasangan[1]
+                    kembali [dengan_haram(elemen, elemen[2] atau wadah[2] atau indeks[2]), ""]
+            kembali [nilai_kosong(), "Kunci " + format_nilai(indeks) + " tidak ada di kamus ini"]
+        jika wadah[0] != "daftar" dan wadah[0] != "teks" maka:
+            kembali [nilai_kosong(), "Hanya daftar/teks/kamus yang bisa diindeks"]
+        jika tidak adalah_angka_jenis(indeks) maka:
+            kembali [nilai_kosong(), "Indeks harus angka"]
+        i = angka_dari(indeks)
+        jika i < 0 maka:
+            i = panjang(wadah[1]) + i
+        jika i < 0 atau i >= panjang(wadah[1]) maka:
+            kembali [nilai_kosong(), "Indeks di luar jangkauan"]
+        jika wadah[0] == "teks" maka:
+            kembali [["teks", polos(wadah[1][i]), wadah[2] atau indeks[2]], ""]
+        elemen = wadah[1][i]
+        kembali [dengan_haram(elemen, elemen[2] atau wadah[2] atau indeks[2]), ""]
+
+    tafsir: ---------- fungsi bawaan target ----------
+    ayat bersihkan(v):
+        tafsir: taubat(): sanitasi rekursif, status jadi halal.
+        jika v[0] == "teks" maka:
+            hasil = ""
+            i = 0
+            ulangi selama i < panjang(v[1]):
+                c = v[1][i]
+                jika c != "<" dan c != ">" dan c != "\"" dan c != "'" dan c != "`" maka:
+                    hasil = hasil + c
+                i = i + 1
+            kembali ["teks", polos(rapikan(hasil)), salah]
+        jika v[0] == "daftar" maka:
+            elemen = []
+            ulangi e dalam v[1]:
+                elemen = tambah(elemen, bersihkan(e))
+            kembali ["daftar", elemen, salah]
+        jika v[0] == "kamus" maka:
+            pasangan = []
+            ulangi p dalam v[1]:
+                pasangan = tambah(pasangan, [p[0], bersihkan(p[1])])
+            kembali ["kamus", pasangan, salah]
+        kembali dengan_haram(v, salah)
+
+    ayat tabayyun_nilai(v):
+        jika v[2] maka:
+            kembali salah
+        jika v[0] == "kosong" maka:
+            kembali salah
+        jika (v[0] == "teks" atau v[0] == "daftar" atau v[0] == "kamus") dan panjang(v[1]) == 0 maka:
+            kembali salah
+        kembali benar
+
+    ayat urutkan_ayat(daftar_ayat):
+        tafsir: Urut sisip berdasarkan nama, supaya cari_ayat bisa biner.
+        hasil = []
+        ulangi entri dalam daftar_ayat:
+            baru = []
+            tersisip = salah
+            ulangi lama dalam hasil:
+                jika tidak tersisip dan entri[0] < lama[0] maka:
+                    baru = tambah(baru, entri)
+                    tersisip = benar
+                baru = tambah(baru, lama)
+            jika tidak tersisip maka:
+                baru = tambah(baru, entri)
+            hasil = baru
+        kembali hasil
+
+    ayat cari_ayat(keadaan, nama):
+        daftar_ayat = keadaan[2]
+        bawah = 0
+        atas = panjang(daftar_ayat) - 1
+        ulangi selama bawah <= atas:
+            tengah = (bawah + atas) // 2
+            entri = daftar_ayat[tengah]
+            jika entri[0] == nama maka:
+                kembali entri
+            jika nama < entri[0] maka:
+                atas = tengah - 1
+            selain:
+                bawah = tengah + 1
+        kembali []
+
+    ayat panggil_ayat_target(nama, argumen, keadaan):
+        entri = cari_ayat(keadaan, nama)
+        parameter = entri[1]
+        jika panjang(argumen) != panjang(parameter) maka:
+            kembali eval_galat(keadaan, "Ayat '" + nama + "' membutuhkan " + teks(panjang(parameter)) + " argumen, diberikan " + teks(panjang(argumen)))
+        lokal = []
+        i = 0
+        ulangi selama i < panjang(parameter):
+            lokal = tambah(lokal, [parameter[i], argumen[i], salah])
+            i = i + 1
+        jalan = exec_blok(entri[2], lokal, keadaan, salah)
+        keadaan = jalan[1]
+        jika jalan[2] == "kembali" maka:
+            kembali [jalan[3], keadaan, ""]
+        jika jalan[2] == "galat" maka:
+            kembali eval_galat(keadaan, jalan[3][1])
+        jika jalan[2] == "normal" maka:
+            kembali [nilai_kosong(), keadaan, ""]
+        kembali eval_galat(keadaan, "'" + jalan[2] + "' di luar ulangi")
+
+    ayat adalah_builtin(nama):
+        kembali mengandung(BUILTIN_TEKS, " " + nama + " ")
+
+    ayat eval_panggil(node, lokal, keadaan):
+        fungsi_node = node[1]
+        argumen = []
+        ulangi a dalam node[2]:
+            hasil = eval_expr(a, lokal, keadaan)
+            keadaan = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil
+            argumen = tambah(argumen, hasil[0])
+        jika fungsi_node[0] == "atribut" maka:
+            hasil_fungsi = eval_expr(fungsi_node, lokal, keadaan)
+            keadaan = hasil_fungsi[1]
+            jika hasil_fungsi[2] != "" maka:
+                kembali hasil_fungsi
+            jika hasil_fungsi[0][0] == "fungsi_bawaan" maka:
+                kembali builtin_hisab_catat(argumen, keadaan)
+            kembali eval_galat(keadaan, "Hanya ayat/fungsi bawaan yang bisa dipanggil")
+        jika fungsi_node[0] != "nama" maka:
+            kembali eval_galat(keadaan, "Hanya ayat/fungsi bawaan yang bisa dipanggil")
+        nama = fungsi_node[1]
+        jika adalah_builtin(nama) maka:
+            kembali jalankan_builtin(nama, argumen, keadaan)
+        jika panjang(cari_ayat(keadaan, nama)) > 0 maka:
+            kembali panggil_ayat_target(nama, argumen, keadaan)
+        kembali eval_galat(keadaan, "Ayat/fungsi '" + nama + "' tidak ditemukan")
+
+    ayat butuh_argumen(nama, argumen, jumlah, keadaan):
+        jika panjang(argumen) != jumlah maka:
+            kembali nama + "() membutuhkan tepat " + teks(jumlah) + " argumen"
+        kembali ""
+
+    ayat builtin_hisab_catat(argumen, keadaan):
+        galat = butuh_argumen("hisab.catat", argumen, 1, keadaan)
+        jika galat != "" maka:
+            kembali eval_galat(keadaan, galat)
+        jika argumen[0][2] maka:
+            kembali eval_galat(keadaan, "Data haram tidak boleh masuk catatan hisab. Bersihkan dulu dengan taubat()")
+        hisab_baru = tambah(keadaan[1], format_nilai(argumen[0]))
+        kembali [nilai_kosong(), [keadaan[0], hisab_baru, keadaan[2], keadaan[3], keadaan[4], keadaan[5]], ""]
+
+    ayat jalankan_builtin(nama, argumen, keadaan):
+        jika nama == "ucap" maka:
+            bagian = []
+            ulangi nilai dalam argumen:
+                jika nilai[2] maka:
+                    kembali eval_galat(keadaan, "Data haram tidak boleh diucapkan. Verifikasi dengan tabayyun() dan bersihkan dengan taubat() dulu")
+                bagian = tambah(bagian, format_nilai(nilai))
+            ucap(gabung(bagian, " "))
+            kembali [nilai_kosong(), keadaan, ""]
+        jika nama == "tabayyun" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            kembali [nilai_benar(tabayyun_nilai(argumen[0])), keadaan, ""]
+        jika nama == "taubat" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            kembali [bersihkan(argumen[0]), keadaan, ""]
+        jika nama == "halal" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            kembali [dengan_haram(argumen[0], salah), keadaan, ""]
+        jika nama == "haram" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            kembali [dengan_haram(argumen[0], benar), keadaan, ""]
+        jika nama == "panjang" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            v = argumen[0]
+            jika v[0] != "teks" dan v[0] != "daftar" dan v[0] != "kamus" maka:
+                kembali eval_galat(keadaan, "panjang() hanya untuk teks/daftar/kamus")
+            kembali [["angka", polos(panjang(v[1])), v[2]], keadaan, ""]
+        jika nama == "teks" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            kembali [["teks", format_nilai(argumen[0]), argumen[0][2]], keadaan, ""]
+        jika nama == "angka" atau nama == "desimal" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            v = argumen[0]
+            jika adalah_angka_jenis(v) maka:
+                kembali [["angka", angka_dari(v), v[2]], keadaan, ""]
+            jika v[0] == "teks" maka:
+                hasil_angka = 0
+                berhasil = benar
+                tawakkal:
+                    hasil_angka = polos(angka(v[1]))
+                jika_gagal pesan_galat:
+                    berhasil = salah
+                jika tidak berhasil maka:
+                    kembali eval_galat(keadaan, "Tidak bisa mengubah '" + v[1] + "' menjadi angka")
+                kembali [["angka", hasil_angka, v[2]], keadaan, ""]
+            kembali eval_galat(keadaan, "Tidak bisa mengubah " + format_nilai(v) + " menjadi angka")
+        jika nama == "pecahan" maka:
+            galat = butuh_argumen(nama, argumen, 2, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            hasil = hitung("/", argumen[0], argumen[1])
+            jika hasil[1] != "" maka:
+                kembali eval_galat(keadaan, hasil[1])
+            kembali [hasil[0], keadaan, ""]
+        jika nama == "argumen" maka:
+            galat = butuh_argumen(nama, argumen, 0, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            elemen = []
+            ulangi a dalam keadaan[3]:
+                elemen = tambah(elemen, ["teks", a, benar])
+            kembali [["daftar", elemen, benar], keadaan, ""]
+        jika nama == "masukan" maka:
+            prompt = ""
+            jika panjang(argumen) > 0 maka:
+                jika argumen[0][2] maka:
+                    kembali eval_galat(keadaan, "Prompt masukan tidak boleh haram")
+                prompt = format_nilai(argumen[0])
+            kembali [["teks", polos(masukan(prompt)), benar], keadaan, ""]
+        jika nama == "baca_berkas" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            jika argumen[0][0] != "teks" maka:
+                kembali eval_galat(keadaan, "baca_berkas() membutuhkan jalur teks")
+            isi_berkas = ""
+            berhasil = benar
+            tawakkal:
+                isi_berkas = polos(baca_berkas(argumen[0][1]))
+            jika_gagal pesan_galat:
+                berhasil = salah
+            jika tidak berhasil maka:
+                kembali eval_galat(keadaan, "Tidak bisa membaca berkas " + argumen[0][1])
+            kembali [["teks", isi_berkas, benar], keadaan, ""]
+        jika nama == "tambah" maka:
+            galat = butuh_argumen(nama, argumen, 2, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            jika argumen[0][0] != "daftar" maka:
+                kembali eval_galat(keadaan, "tambah() membutuhkan daftar")
+            kembali [["daftar", polos(tambah(argumen[0][1], argumen[1])), argumen[0][2] atau argumen[1][2]], keadaan, ""]
+        jika nama == "potong" maka:
+            jika panjang(argumen) != 2 dan panjang(argumen) != 3 maka:
+                kembali eval_galat(keadaan, "potong() membutuhkan 2 atau 3 argumen")
+            wadah = argumen[0]
+            jika wadah[0] != "teks" dan wadah[0] != "daftar" maka:
+                kembali eval_galat(keadaan, "potong() hanya untuk teks/daftar")
+            jika tidak adalah_angka_jenis(argumen[1]) maka:
+                kembali eval_galat(keadaan, "Batas potong() harus angka")
+            status_haram = wadah[2] atau argumen[1][2]
+            jika panjang(argumen) == 3 maka:
+                jika tidak adalah_angka_jenis(argumen[2]) maka:
+                    kembali eval_galat(keadaan, "Batas potong() harus angka")
+                status_haram = status_haram atau argumen[2][2]
+                irisan = polos(potong(wadah[1], angka_dari(argumen[1]), angka_dari(argumen[2])))
+            selain:
+                irisan = polos(potong(wadah[1], angka_dari(argumen[1])))
+            kembali [[wadah[0], irisan, status_haram], keadaan, ""]
+        jika nama == "pisah" maka:
+            jika panjang(argumen) != 1 dan panjang(argumen) != 2 maka:
+                kembali eval_galat(keadaan, "pisah() membutuhkan 1 atau 2 argumen")
+            jika argumen[0][0] != "teks" maka:
+                kembali eval_galat(keadaan, "pisah() membutuhkan teks")
+            status_haram = argumen[0][2]
+            jika panjang(argumen) == 2 maka:
+                jika argumen[1][0] != "teks" maka:
+                    kembali eval_galat(keadaan, "pisah() membutuhkan teks")
+                status_haram = status_haram atau argumen[1][2]
+                bagian = pisah(argumen[0][1], argumen[1][1])
+            selain:
+                bagian = pisah(argumen[0][1])
+            elemen = []
+            ulangi b dalam bagian:
+                elemen = tambah(elemen, ["teks", polos(b), status_haram])
+            kembali [["daftar", elemen, status_haram], keadaan, ""]
+        jika nama == "gabung" maka:
+            jika panjang(argumen) != 1 dan panjang(argumen) != 2 maka:
+                kembali eval_galat(keadaan, "gabung() membutuhkan 1 atau 2 argumen")
+            jika argumen[0][0] != "daftar" maka:
+                kembali eval_galat(keadaan, "gabung() membutuhkan daftar")
+            pemisah = ""
+            status_haram = argumen[0][2]
+            jika panjang(argumen) == 2 maka:
+                jika argumen[1][0] != "teks" maka:
+                    kembali eval_galat(keadaan, "gabung() membutuhkan teks")
+                pemisah = argumen[1][1]
+                status_haram = status_haram atau argumen[1][2]
+            bagian = []
+            ulangi elemen dalam argumen[0][1]:
+                bagian = tambah(bagian, format_nilai(elemen))
+                status_haram = status_haram atau elemen[2]
+            kembali [["teks", polos(gabung(bagian, pemisah)), status_haram], keadaan, ""]
+        jika nama == "huruf_besar" atau nama == "huruf_kecil" atau nama == "rapikan" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            jika argumen[0][0] != "teks" maka:
+                kembali eval_galat(keadaan, nama + "() membutuhkan teks")
+            hasil_teks = argumen[0][1]
+            jika nama == "huruf_besar" maka:
+                hasil_teks = polos(huruf_besar(hasil_teks))
+            selain jika nama == "huruf_kecil" maka:
+                hasil_teks = polos(huruf_kecil(hasil_teks))
+            selain:
+                hasil_teks = polos(rapikan(hasil_teks))
+            kembali [["teks", hasil_teks, argumen[0][2]], keadaan, ""]
+        jika nama == "ganti" maka:
+            galat = butuh_argumen(nama, argumen, 3, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            ulangi a dalam argumen:
+                jika a[0] != "teks" maka:
+                    kembali eval_galat(keadaan, "ganti() membutuhkan teks")
+            status_haram = argumen[0][2] atau argumen[1][2] atau argumen[2][2]
+            kembali [["teks", polos(ganti(argumen[0][1], argumen[1][1], argumen[2][1])), status_haram], keadaan, ""]
+        jika nama == "mengandung" maka:
+            galat = butuh_argumen(nama, argumen, 2, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            wadah = argumen[0]
+            bagian = argumen[1]
+            jika wadah[0] == "teks" maka:
+                jika bagian[0] != "teks" maka:
+                    kembali eval_galat(keadaan, "mengandung() membutuhkan teks")
+                kembali [nilai_benar(polos(mengandung(wadah[1], bagian[1]))), keadaan, ""]
+            jika wadah[0] == "daftar" maka:
+                ulangi elemen dalam wadah[1]:
+                    jika sama_nilai(elemen, bagian) maka:
+                        kembali [nilai_benar(benar), keadaan, ""]
+                kembali [nilai_benar(salah), keadaan, ""]
+            jika wadah[0] == "kamus" maka:
+                ulangi pasangan dalam wadah[1]:
+                    jika sama_nilai(pasangan[0], bagian) maka:
+                        kembali [nilai_benar(benar), keadaan, ""]
+                kembali [nilai_benar(salah), keadaan, ""]
+            kembali eval_galat(keadaan, "mengandung() hanya untuk teks/daftar/kamus")
+        jika nama == "kunci" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            jika argumen[0][0] != "kamus" maka:
+                kembali eval_galat(keadaan, "kunci() membutuhkan kamus")
+            elemen = []
+            ulangi pasangan dalam argumen[0][1]:
+                elemen = tambah(elemen, dengan_haram(pasangan[0], pasangan[0][2] atau argumen[0][2]))
+            kembali [["daftar", elemen, argumen[0][2]], keadaan, ""]
+        jika nama == "ada_kunci" maka:
+            galat = butuh_argumen(nama, argumen, 2, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            jika argumen[0][0] != "kamus" maka:
+                kembali eval_galat(keadaan, "ada_kunci() membutuhkan kamus")
+            ulangi pasangan dalam argumen[0][1]:
+                jika sama_nilai(pasangan[0], argumen[1]) maka:
+                    kembali [nilai_benar(benar), keadaan, ""]
+            kembali [nilai_benar(salah), keadaan, ""]
+        jika nama == "pembilang" atau nama == "penyebut" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            jika tidak adalah_angka_jenis(argumen[0]) maka:
+                kembali eval_galat(keadaan, nama + "() hanya untuk angka/pecahan")
+            hasil_angka = 0
+            berhasil = benar
+            tawakkal:
+                jika nama == "pembilang" maka:
+                    hasil_angka = polos(pembilang(angka_dari(argumen[0])))
+                selain:
+                    hasil_angka = polos(penyebut(angka_dari(argumen[0])))
+            jika_gagal pesan_galat:
+                berhasil = salah
+            jika tidak berhasil maka:
+                kembali eval_galat(keadaan, nama + "() gagal untuk nilai ini")
+            kembali [["angka", hasil_angka, argumen[0][2]], keadaan, ""]
+        jika nama == "hari_ini" maka:
+            galat = butuh_argumen(nama, argumen, 0, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            kembali [["teks", polos(hari_ini()), salah], keadaan, ""]
+        jika nama == "nama_hari" maka:
+            jika panjang(argumen) > 1 maka:
+                kembali eval_galat(keadaan, "nama_hari() membutuhkan 0 atau 1 argumen")
+            jika panjang(argumen) == 1 maka:
+                jika argumen[0][0] != "teks" maka:
+                    kembali eval_galat(keadaan, "Tanggal harus teks 'YYYY-MM-DD'")
+                hasil_teks = ""
+                berhasil = benar
+                tawakkal:
+                    hasil_teks = polos(nama_hari(argumen[0][1]))
+                jika_gagal pesan_galat:
+                    berhasil = salah
+                jika tidak berhasil maka:
+                    kembali eval_galat(keadaan, "Tanggal tidak valid: " + argumen[0][1])
+                kembali [["teks", hasil_teks, argumen[0][2]], keadaan, ""]
+            kembali [["teks", polos(nama_hari()), salah], keadaan, ""]
+        jika nama == "format_tanggal" maka:
+            galat = butuh_argumen(nama, argumen, 1, keadaan)
+            jika galat != "" maka:
+                kembali eval_galat(keadaan, galat)
+            jika argumen[0][0] != "teks" maka:
+                kembali eval_galat(keadaan, "Tanggal harus teks 'YYYY-MM-DD'")
+            hasil_teks = ""
+            berhasil = benar
+            tawakkal:
+                hasil_teks = polos(format_tanggal(argumen[0][1]))
+            jika_gagal pesan_galat:
+                berhasil = salah
+            jika tidak berhasil maka:
+                kembali eval_galat(keadaan, "Tanggal tidak valid: " + argumen[0][1])
+            kembali [["teks", hasil_teks, argumen[0][2]], keadaan, ""]
+        kembali eval_galat(keadaan, "Ayat/fungsi '" + nama + "' tidak ditemukan")
+
+    tafsir: ---------- impor antar-surah ----------
+    ayat direktori_dari(jalur):
+        bagian = pisah(jalur, "/")
+        jika panjang(bagian) <= 1 maka:
+            kembali ""
+        kembali gabung(potong(bagian, 0, panjang(bagian) - 1), "/") + "/"
+
+    ayat coba_baca(jalur):
+        isi = ""
+        berhasil = benar
+        tawakkal:
+            isi = baca_berkas(jalur)
+        jika_gagal pesan_galat:
+            berhasil = salah
+        jika berhasil maka:
+            kembali [isi, benar]
+        kembali ["", salah]
+
+    ayat exec_impor(jalur, lokal, keadaan):
+        ulangi sudah dalam keadaan[4]:
+            jika sudah == jalur maka:
+                kembali hasil_galat(lokal, keadaan, "Impor berputar/berulang: " + jalur)
+        direktori = keadaan[5]
+        kandidat = ["../" + direktori + jalur, direktori + jalur, "../" + jalur, jalur]
+        sumber_haram = ""
+        ketemu = salah
+        ulangi k dalam kandidat:
+            jika tidak ketemu maka:
+                bacaan = coba_baca(k)
+                jika bacaan[1] maka:
+                    sumber_haram = bacaan[0]
+                    ketemu = benar
+        jika tidak ketemu maka:
+            kembali hasil_galat(lokal, keadaan, "Tidak bisa mengimpor " + jalur)
+        hasil_lex = lex(halal(sumber_haram))
+        jika hasil_lex[1] != "" maka:
+            kembali hasil_galat(lokal, keadaan, hasil_lex[1])
+        hasil_parse = parse_program(hasil_lex[0], 0)
+        jika hasil_parse[2] != "" maka:
+            kembali hasil_galat(lokal, keadaan, hasil_parse[2])
+        daftar_ayat = keadaan[2]
+        ulangi surah_node dalam hasil_parse[0][2]:
+            ulangi pernyataan dalam surah_node[2]:
+                jika pernyataan[0] == "ayat" dan pernyataan[1] != "utama" maka:
+                    ulangi entri dalam daftar_ayat:
+                        jika entri[0] == pernyataan[1] maka:
+                            kembali hasil_galat(lokal, keadaan, "Ayat '" + pernyataan[1] + "' dari impor " + jalur + " bentrok dengan ayat yang sudah ada")
+                    daftar_ayat = tambah(daftar_ayat, [pernyataan[1], pernyataan[2], pernyataan[3]])
+        daftar_ayat = urutkan_ayat(daftar_ayat)
+        diimpor_baru = tambah(keadaan[4], jalur)
+        direktori_modul = direktori + direktori_dari(jalur)
+        keadaan = [keadaan[0], keadaan[1], daftar_ayat, keadaan[3], diimpor_baru, direktori_modul]
+        ulangi surah_node dalam hasil_parse[0][2]:
+            ulangi pernyataan dalam surah_node[2]:
+                jika pernyataan[0] != "ayat" maka:
+                    jalan = exec_pernyataan(pernyataan, lokal, keadaan, benar)
+                    lokal = jalan[0]
+                    keadaan = jalan[1]
+                    jika jalan[2] != "normal" maka:
+                        kembali jalan
+        keadaan = [keadaan[0], keadaan[1], keadaan[2], keadaan[3], keadaan[4], direktori]
+        kembali hasil_normal(lokal, keadaan)
+
+    tafsir: ---------- menjalankan program target ----------
+    ayat jalankan_program(program, argumen_target, direktori_target):
+        tafsir: Mengembalikan teks galat, atau "" bila program selesai.
+        surah_list = program[2]
+        daftar_ayat = []
+        ulangi surah_node dalam surah_list:
+            ulangi pernyataan dalam surah_node[2]:
+                jika pernyataan[0] == "ayat" maka:
+                    daftar_ayat = tambah(daftar_ayat, [pernyataan[1], pernyataan[2], pernyataan[3]])
+        keadaan = [[], [], urutkan_ayat(daftar_ayat), argumen_target, [], direktori_target]
+        lokal = []
+        ulangi surah_node dalam surah_list:
+            ulangi pernyataan dalam surah_node[2]:
+                jika pernyataan[0] != "ayat" maka:
+                    jalan = exec_pernyataan(pernyataan, lokal, keadaan, benar)
+                    lokal = jalan[0]
+                    keadaan = jalan[1]
+                    jika jalan[2] == "galat" maka:
+                        kembali jalan[3][1]
+                    jika jalan[2] != "normal" maka:
+                        kembali "'" + jalan[2] + "' di luar tempatnya"
+        jika panjang(cari_ayat(keadaan, "utama")) > 0 maka:
+            hasil = panggil_ayat_target("utama", [], keadaan)
+            keadaan = hasil[1]
+            jika hasil[2] != "" maka:
+                kembali hasil[2]
+        jika panjang(keadaan[1]) > 0 maka:
+            ucap("=== HISAB ===")
+            i = 0
+            ulangi selama i < panjang(keadaan[1]):
+                ucap(teks(i + 1) + ". " + keadaan[1][i])
+                i = i + 1
+        kembali ""
+
+    ayat baca_target(jalur):
+        tafsir: baca_berkas relatif terhadap berkas interpreter ini
+        tafsir: (selfhost/), sedangkan jalur dari baris perintah relatif
+        tafsir: terhadap folder kerja pengguna. Coba keduanya.
+        isi = ""
+        berhasil = benar
+        tawakkal:
+            isi = baca_berkas(jalur)
+        jika_gagal pesan_galat:
+            berhasil = salah
+        jika berhasil maka:
+            kembali [isi, ""]
+        berhasil = benar
+        tawakkal:
+            isi = baca_berkas("../" + jalur)
+        jika_gagal pesan_galat:
+            berhasil = salah
+        jika berhasil maka:
+            kembali [isi, ""]
+        kembali ["", "tidak bisa membaca berkas " + jalur]
+
+    ayat utama:
+        argumen_host = []
+        tawakkal:
+            argumen_host = argumen()
+        jika_gagal pesan_galat:
+            argumen_host = []
+        jalur = "../examples/sapa.ones"
+        argumen_target = []
+        jika panjang(argumen_host) > 0 maka:
+            jalur = taubat(argumen_host[0])
+            i = 1
+            ulangi selama i < panjang(argumen_host):
+                argumen_target = tambah(argumen_target, taubat(argumen_host[i]))
+                i = i + 1
+        bacaan = baca_target(jalur)
+        jika bacaan[1] != "" maka:
+            ucap("Galat: " + bacaan[1])
+            kembali
+        sumber_haram = bacaan[0]
+        tafsir: Tabayyun sebelum percaya: berkas dari luar berstatus haram.
+        tafsir: Interpreter memeriksa pembukanya, lalu — sebagai keputusan
+        tafsir: kepercayaan yang sadar, sama seperti menjalankan program
+        tafsir: apa pun — menandainya halal untuk di-lex dan di-parse.
+        tafsir: (taubat() tidak dipakai di sini: ia membuang tanda kutip
+        tafsir: yang justru adalah sintaks program.)
+        jika tidak mengandung(sumber_haram, "bismillah") maka:
+            ucap("Galat: Program harus dibuka dengan 'bismillah'")
+            kembali
+        sumber = halal(sumber_haram)
+        hasil_lex = lex(sumber)
+        jika hasil_lex[1] != "" maka:
+            ucap("Galat: " + hasil_lex[1])
+            kembali
+        hasil_parse = parse_program(hasil_lex[0], 0)
+        jika hasil_parse[2] != "" maka:
+            ucap("Galat: " + hasil_parse[2])
+            kembali
+        galat = jalankan_program(hasil_parse[0], argumen_target, direktori_dari(jalur))
+        jika galat != "" maka:
+            ucap("Galat: " + galat)

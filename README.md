@@ -28,10 +28,20 @@ Yang Maha Esa. Spesifikasi lengkap: [SPEC.md](SPEC.md).
 
 ## Mulai cepat
 
-Butuh Python 3 saja (stdlib, tanpa dependensi):
+THE ONES mendefinisikan dirinya lewat [SPEC.md](SPEC.md) dan
+implementasi self-host-nya, [`selfhost/theones.ones`](selfhost/theones.ones)
+— interpreter THE ONES yang ditulis dalam THE ONES sendiri.
+`theones.py` hanyalah **runtime bootstrap** (Python 3 stdlib, tanpa
+dependensi): pencetak pertama yang menjalankan interpreter itu.
 
 ```bash
 python3 theones.py examples/sapa.ones
+```
+
+Atau lewat interpreter THE ONES sendiri:
+
+```bash
+python3 theones.py selfhost/theones.ones examples/sapa.ones
 ```
 
 ```
@@ -83,14 +93,16 @@ Refrain Ar-Rahman sebagai loop (`examples/refrain.ones`) mencetak
 ## Struktur repo
 
 ```
-theones.py          interpreter (lexer, parser, evaluator) — Python stdlib
+theones.py          runtime bootstrap (Python stdlib) — pencetak pertama
 SPEC.md             spesifikasi bahasa v0.3
 pustaka/            pustaka standar .ones: matematika, teks, zakat, waris
 examples/           sapa, waris, refrain, amanah, belajar-01..04, kamus,
                     untuk-setiap, zakat, impor (.ones)
+selfhost/theones.ones  interpreter THE ONES dalam THE ONES (self-hosting)
 kerja/              program kerja sungguhan (audit bug bounty) + penjelasannya
 docs/belajar.md     tutorial pemula & anak-anak Muslim
 docs/keamanan-kontrak.md  desain halal/haram untuk keamanan smart contract
+docs/self-hosting.md  bootstrap dengan jujur + peta jalan kemandirian
 tests/run_tests.py  tes contoh + kasus galat + fitur v0.2/v0.3 (72 pemeriksaan)
 CHANGELOG.md        hisab versi
 ```
@@ -127,7 +139,10 @@ python3 tests/run_tests.py
 - [ ] Pemeriksa statis aliran halal/haram dan mode `--tafsir` (jelaskan program)
 - [ ] REPL interaktif
 - [ ] Syntax highlighting (VS Code) dan formatter
-- [ ] Compiler ke Python/JavaScript agar program THE ONES jalan di mana-mana
+- [x] Self-hosting: interpreter THE ONES dalam THE ONES (`selfhost/theones.ones`),
+      `argumen()` untuk argumen baris perintah
+- [ ] Compiler THE ONES → bytecode + VM kecil, ditulis dalam THE ONES
+- [ ] Compiler THE ONES → kode mesin; `theones.py` pensiun jadi arsip bootstrap
 - [ ] Pustaka lanjutan: `kalender hijriah`, waris lengkap ('aul/radd/saudara)
 - [ ] Transpiler subset kontrak → Solidity (lihat docs/keamanan-kontrak.md)
 

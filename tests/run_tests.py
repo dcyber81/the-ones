@@ -23,6 +23,13 @@ def jalankan_file(path):
     return hasil.returncode, hasil.stdout, hasil.stderr
 
 
+def jalankan_dengan_argumen(args, timeout=30):
+    hasil = subprocess.run(
+        [sys.executable, str(INTERPRETER)] + [str(a) for a in args],
+        capture_output=True, text=True, timeout=timeout, cwd=ROOT)
+    return hasil.returncode, hasil.stdout, hasil.stderr
+
+
 def jalankan_sumber(sumber):
     with tempfile.NamedTemporaryFile(
             "w", suffix=".ones", delete=False, encoding="utf-8") as f:
@@ -300,6 +307,61 @@ cek("galat kunci kamus + petunjuk kunci mirip",
     kode != 0 and "tidak ada di kamus" in galat
     and "Maksudmu kunci 'nama'?" in galat,
     f"exit={kode} stderr={galat.strip()!r}")
+
+print("== Self-hosting: THE ONES menjalankan THE ONES ==")
+# argumen() membuka jalan: argumen baris perintah, berstatus haram
+with tempfile.NamedTemporaryFile(
+        "w", suffix=".ones", dir=ROOT, delete=False,
+        encoding="utf-8") as f:
+    f.write(
+        'bismillah\nniat: "uji argumen"\nsurah Uji:\n'
+        '    ayat utama:\n'
+        '        a = argumen()\n'
+        '        ucap(panjang(taubat(a)))\n'
+        '        jika tabayyun(a[0]) maka:\n'
+        '            ucap("SALAH: argumen luar harus haram")\n'
+        '        selain:\n'
+        '            ucap(taubat(a[0]))\n')
+    path_argumen = f.name
+try:
+    kode, keluar, galat = jalankan_dengan_argumen([path_argumen, "salam"])
+finally:
+    Path(path_argumen).unlink(missing_ok=True)
+cek("argumen() daftar haram, taubat membersihkan",
+    kode == 0 and keluar.splitlines()[:2] == ["1", "salam"]
+    and "SALAH" not in keluar,
+    f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
+
+SELFHOST = ROOT / "selfhost" / "theones.ones"
+for nama_file in ["sapa.ones", "refrain.ones", "waris.ones",
+                  "kamus.ones", "zakat.ones", "impor-utama.ones"]:
+    kode_langsung, keluar_langsung, _ = jalankan_dengan_argumen(
+        [ROOT / "examples" / nama_file])
+    kode_self, keluar_self, galat_self = jalankan_dengan_argumen(
+        [SELFHOST, f"examples/{nama_file}"], timeout=120)
+    cek(f"self-host {nama_file} output sama persis",
+        kode_self == 0 and keluar_self == keluar_langsung,
+        f"exit={kode_self} stdout={keluar_self!r} "
+        f"stderr={galat_self.strip()!r}")
+
+kode, keluar, galat = jalankan_dengan_argumen(
+    [SELFHOST, "examples/amanah.ones"], timeout=120)
+cek("self-host amanah.ones (taint/tawakkal/hisab)",
+    kode == 0 and "Kiriman belum terverifikasi" in keluar
+    and "Pesan aman:" in keluar and "Tertangkap tawakkal:" in keluar
+    and "=== HISAB ===" in keluar,
+    f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
+
+# Berlapis dua: bootstrap -> THE ONES -> THE ONES -> sapa.
+# Lambat (belasan detik) tapi inilah bukti kemandiriannya.
+kode_langsung, keluar_langsung, _ = jalankan_dengan_argumen(
+    [ROOT / "examples" / "sapa.ones"])
+kode, keluar, galat = jalankan_dengan_argumen(
+    [SELFHOST, "selfhost/theones.ones", "examples/sapa.ones"],
+    timeout=300)
+cek("self-host berlapis dua menjalankan sapa.ones sama persis",
+    kode == 0 and keluar == keluar_langsung,
+    f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
 
 print(f"\nHasil: {lolos} lolos, {gagal} gagal")
 sys.exit(1 if gagal else 0)

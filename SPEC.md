@@ -1,7 +1,10 @@
 # Spesifikasi Bahasa THE ONES — v0.3
 
 **Penggagas:** Miftahul Amin (Miftah), 11 Desember 2026.
-**Status:** draf hidup — interpreter referensi `theones.py` (Python, stdlib saja).
+**Status:** draf hidup — bahasa didefinisikan oleh spesifikasi ini dan
+implementasi self-host `selfhost/theones.ones` (interpreter THE ONES
+dalam THE ONES); `theones.py` adalah runtime bootstrap-nya (Python,
+stdlib saja). Lihat `docs/self-hosting.md`.
 
 ## 1. Filosofi
 
@@ -159,6 +162,7 @@ Jalan keluarnya selalu sama: verifikasi (`tabayyun`), lalu bersihkan
 | `halal(x)`/`haram(x)` | tandai status nilai                                  |
 | `masukan(prompt)`  | baca masukan pengguna (hasil haram)                     |
 | `baca_berkas(jalur)` | baca berkas teks relatif thd. program (hasil haram)   |
+| `argumen()`        | argumen baris perintah sesudah nama program, daftar teks (hasil haram) |
 | `panjang(x)`       | panjang teks/daftar                                     |
 | `teks(x)`          | ubah nilai menjadi teks                                 |
 | `angka(x)`         | ubah nilai menjadi angka                                |

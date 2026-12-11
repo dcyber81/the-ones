@@ -7,7 +7,12 @@ Al-Qur'an adalah petunjuk bagi umat manusia sampai akhir zaman;
 prinsip-prinsipnya diaplikasikan ke dalam pemrograman.
 
 Penggunaan:
-    python3 theones.py program.ones
+    python3 theones.py program.ones [argumen...]
+
+Argumen sesudah nama program tersedia di dalam program lewat argumen()
+(daftar teks berstatus haram — data dari luar, verifikasi dulu).
+Interpreter THE ONES yang ditulis dalam THE ONES sendiri ada di
+selfhost/theones.ones; berkas ini adalah runtime bootstrap-nya.
 """
 
 import ast
@@ -15,6 +20,7 @@ import datetime
 import difflib
 import re
 import sys
+import threading
 from fractions import Fraction
 from pathlib import Path
 
@@ -724,13 +730,15 @@ class Lingkungan:
 
 
 class Interpreter:
-    def __init__(self, direktori="."):
+    def __init__(self, direktori=".", argumen=None):
         self.ayat = {}          # nama -> (parameter, isi, baris)
         self.hisab = []         # jejak audit
         self.global_env = Lingkungan()
         # Direktori program yang sedang berjalan: acuan impor & baca_berkas.
         self.direktori = Path(direktori)
         self.diimpor = set()    # jalur absolut berkas yang sudah diimpor
+        # Argumen baris perintah sesudah nama program (untuk argumen()).
+        self.argumen_program = list(argumen or [])
 
     # -- program -------------------------------------------------------------
     def jalankan(self, program):
@@ -1137,6 +1145,7 @@ class Interpreter:
             "angka": self.builtin_angka,
             "masukan": self.builtin_masukan,
             "baca_berkas": self.builtin_baca_berkas,
+            "argumen": self.builtin_argumen,
             "tambah": self.builtin_tambah,
             "potong": self.builtin_potong,
             "pisah": self.builtin_pisah,
@@ -1292,6 +1301,15 @@ class Interpreter:
                 f"Tidak bisa membaca berkas {nilai.isi}: {galat.strerror}",
                 baris)
         return Nilai(isi, haram=True)
+
+    def builtin_argumen(self, argumen, baris):
+        """Argumen baris perintah sesudah nama program, sebagai daftar
+        teks. Data dari luar: daftar dan isinya berstatus haram sampai
+        diverifikasi/dibersihkan (tabayyun/taubat)."""
+        if argumen:
+            raise GalatTheOnes("argumen() tidak membutuhkan argumen", baris)
+        return Nilai([Nilai(a, haram=True) for a in self.argumen_program],
+                     haram=True)
 
     # -- daftar & teks (v0.2) ---------------------------------------------------
     def _daftar(self, nama, nilai, baris):
@@ -1528,14 +1546,14 @@ class Interpreter:
 # CLI
 # ---------------------------------------------------------------------------
 
-def jalankan_sumber(sumber, direktori="."):
+def jalankan_sumber(sumber, direktori=".", argumen=None):
     token = lex(sumber)
     program = Parser(token).parse_program()
-    Interpreter(direktori=direktori).jalankan(program)
+    Interpreter(direktori=direktori, argumen=argumen).jalankan(program)
 
 
 def main(argv):
-    if len(argv) != 2 or argv[1] in ("-h", "--help"):
+    if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print(__doc__.strip())
         return 0 if len(argv) == 2 else 2
     if argv[1] in ("-v", "--version"):
@@ -1548,12 +1566,35 @@ def main(argv):
         print(f"Galat: tidak bisa membaca {argv[1]}: {galat.strerror}",
               file=sys.stderr)
         return 1
+    # Rekursi ayat THE ONES adalah rekursi Python di runtime bootstrap
+    # ini; interpreter self-host (selfhost/theones.ones) menumpuknya
+    # berlapis-lapis. Beri ruang yang lapang: batas rekursi besar dan
+    # stack thread besar, supaya program dalam tidak crash.
+    sys.setrecursionlimit(1000000)
+    hasil = {}
+
+    def kerja():
+        try:
+            jalankan_sumber(
+                sumber,
+                direktori=str(Path(argv[1]).resolve().parent),
+                argumen=argv[2:])
+            hasil["kode"] = 0
+        except GalatTheOnes as galat:
+            print(f"Galat: {galat}", file=sys.stderr)
+            hasil["kode"] = 1
+        except RecursionError:
+            print("Galat: rekursi terlalu dalam", file=sys.stderr)
+            hasil["kode"] = 1
+
     try:
-        jalankan_sumber(sumber, direktori=str(Path(argv[1]).resolve().parent))
-    except GalatTheOnes as galat:
-        print(f"Galat: {galat}", file=sys.stderr)
-        return 1
-    return 0
+        threading.stack_size(512 * 1024 * 1024)
+    except (ValueError, RuntimeError):
+        pass
+    utas = threading.Thread(target=kerja)
+    utas.start()
+    utas.join()
+    return hasil.get("kode", 1)
 
 
 if __name__ == "__main__":

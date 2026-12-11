@@ -2,6 +2,20 @@
 
 Semua perubahan penting THE ONES dicatat di sini (hisab versi).
 
+## [Belum rilis] — self-hosting
+
+### Ditambah
+- **Self-hosting**: `selfhost/theones.ones` — lexer, parser, dan
+  evaluator THE ONES yang ditulis murni dalam THE ONES. Menjalankan
+  seluruh contoh repo dengan output sama persis, termasuk dirinya
+  sendiri berlapis dua. `theones.py` kini resmi **runtime bootstrap**;
+  bahasa didefinisikan SPEC + implementasi self-host.
+  Lihat `docs/self-hosting.md`.
+- **`argumen()`**: argumen baris perintah sesudah nama program
+  (`python3 theones.py program.ones a b`), daftar teks berstatus
+  haram. CLI menerima argumen tambahan; batas rekursi/stack runtime
+  bootstrap dilapangkan untuk program dalam.
+
 ## [0.3.0] — 2026-12-11
 
 ### Ditambah
