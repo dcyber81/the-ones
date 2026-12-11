@@ -1,0 +1,39 @@
+bismillah
+niat: "vault amanah mini di EVM: titipan hanya keluar ke pemiliknya, dana asing dikarantina, semua tercatat hisab"
+
+tafsir: Program kontrak THE ONES subset EVM (lihat docs/kripto-evm.md).
+tafsir: Dikompilasi LANGSUNG ke bytecode EVM oleh
+tafsir: kripto/evm/compiler-evm.ones — tanpa Solidity.
+tafsir: - amanah ...: peta  = penyimpanan kontrak (mapping alamat -> angka)
+tafsir: - pengirim          = msg.sender, nilai = msg.value
+tafsir: - hisab Nama(...)   = event log (hisab on-chain)
+tafsir: - gagal             = revert
+tafsir: - kirim(pengirim, jumlah) = transfer ETH ke pemilik amanah
+tafsir: Dana yang masuk tanpa catatan (tanpa selector) ditolak:
+tafsir: tidak ada receive/fallback yang menerima diam-diam.
+surah VaultMini:
+    amanah saldo_bersih: peta
+    amanah saldo_karantina: peta
+
+    ayat setor_bersih():
+        saldo_bersih[pengirim] = saldo_bersih[pengirim] + nilai
+        hisab SetorBersih(pengirim, nilai)
+
+    ayat setor_asing(penerima: alamat):
+        saldo_karantina[penerima] = saldo_karantina[penerima] + nilai
+        hisab SetorAsingKarantina(pengirim, penerima, nilai)
+
+    ayat tarik(jumlah: angka):
+        jika jumlah == 0 maka:
+            gagal
+        jika jumlah > saldo_bersih[pengirim] maka:
+            gagal
+        saldo_bersih[pengirim] = saldo_bersih[pengirim] - jumlah
+        kirim(pengirim, jumlah)
+        hisab Tarik(pengirim, jumlah)
+
+    ayat saldo_saya() kembali angka:
+        kembali saldo_bersih[pengirim]
+
+    ayat karantina_saya() kembali angka:
+        kembali saldo_karantina[pengirim]

@@ -1,0 +1,643 @@
+bismillah
+niat: "compiler THE ONES ke EVM: program vault .ones menjadi bytecode mesin langsung, tanpa Solidity"
+
+tafsir: Rantai EVM tidak berbicara Solidity; ia berbicara bytecode.
+tafsir: Solidity selama ini hanya jembatan. Compiler ini — ditulis
+tafsir: murni dalam THE ONES — membaca program kontrak subset EVM
+tafsir: (lihat docs/kripto-evm.md) dan memancarkan bytecode EVM
+tafsir: langsung: dispatcher selector, penyimpanan peta amanah,
+tafsir: penjaga jika/gagal, kirim ETH, dan hisab sebagai event log.
+tafsir: Selector dan topic event dihitung dengan Keccak-256 yang
+tafsir: diimplementasikan di sini juga, dalam THE ONES.
+tafsir: Pakai: theones kripto/evm/compiler-evm.ones kripto/vault-mini.ones
+surah CompilerEVM:
+    # ---------- pembantu teks ----------
+    ayat mulai_dengan(s, awalan):
+        jika panjang(s) < panjang(awalan) maka:
+            kembali salah
+        kembali potong(s, 0, panjang(awalan)) == awalan
+
+    ayat berakhir_dengan(s, akhiran):
+        jika panjang(s) < panjang(akhiran) maka:
+            kembali salah
+        kembali potong(s, panjang(s) - panjang(akhiran), panjang(s)) == akhiran
+
+    ayat cari(s, sub):
+        i = 0
+        ulangi selama i + panjang(sub) <= panjang(s):
+            jika potong(s, i, i + panjang(sub)) == sub maka:
+                kembali i
+            i = i + 1
+        kembali 0 - 1
+
+    ayat ke_hex(n, digit):
+        angka_hex = "0123456789abcdef"
+        hasil = ""
+        i = 0
+        ulangi selama i < digit:
+            hasil = angka_hex[n % 16] + hasil
+            n = n // 16
+            i = i + 1
+        kembali hasil
+
+    ayat kode_huruf(c):
+        kecil = "abcdefghijklmnopqrstuvwxyz"
+        besar = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        angka = "0123456789"
+        i = cari(kecil, c)
+        jika i >= 0 maka:
+            kembali 97 + i
+        i = cari(besar, c)
+        jika i >= 0 maka:
+            kembali 65 + i
+        i = cari(angka, c)
+        jika i >= 0 maka:
+            kembali 48 + i
+        jika c == "(" maka:
+            kembali 40
+        jika c == ")" maka:
+            kembali 41
+        jika c == "," maka:
+            kembali 44
+        jika c == "_" maka:
+            kembali 95
+        jika c == " " maka:
+            kembali 32
+        kembali 63
+
+    # ---------- Keccak-256 dalam THE ONES ----------
+    tafsir: Bahasa tidak punya operator bit, jadi XOR/AND 64-bit
+    tafsir: dibangun dari tabel nibble (4-bit) dan aritmetika eksak.
+    ayat buat_tabel():
+        tabel_xor = []
+        tabel_dan = []
+        a = 0
+        ulangi selama a < 16:
+            baris_xor = []
+            baris_dan = []
+            b = 0
+            ulangi selama b < 16:
+                x = 0
+                d = 0
+                pangkat = 1
+                aa = a
+                bb = b
+                i = 0
+                ulangi selama i < 4:
+                    abit = aa % 2
+                    bbit = bb % 2
+                    jika abit != bbit maka:
+                        x = x + pangkat
+                    jika abit == 1 dan bbit == 1 maka:
+                        d = d + pangkat
+                    aa = aa // 2
+                    bb = bb // 2
+                    pangkat = pangkat * 2
+                    i = i + 1
+                baris_xor = tambah(baris_xor, x)
+                baris_dan = tambah(baris_dan, d)
+                b = b + 1
+            tabel_xor = tambah(tabel_xor, baris_xor)
+            tabel_dan = tambah(tabel_dan, baris_dan)
+            a = a + 1
+        kembali [tabel_xor, tabel_dan]
+
+    ayat gabung64(tabel, a, b):
+        hasil = 0
+        pangkat = 1
+        i = 0
+        ulangi selama i < 16:
+            hasil = hasil + tabel[a % 16][b % 16] * pangkat
+            a = a // 16
+            b = b // 16
+            pangkat = pangkat * 16
+            i = i + 1
+        kembali hasil
+
+    ayat xor64(tabel, a, b):
+        jika a == 0 maka:
+            kembali b
+        jika b == 0 maka:
+            kembali a
+        kembali gabung64(tabel, a, b)
+
+    ayat dan64(tabel, a, b):
+        jika a == 0 atau b == 0 maka:
+            kembali 0
+        kembali gabung64(tabel, a, b)
+
+    ayat pangkat2(n):
+        hasil = 1
+        i = 0
+        ulangi selama i < n:
+            hasil = hasil * 2
+            i = i + 1
+        kembali hasil
+
+    ayat putar64(x, n):
+        jika n == 0 maka:
+            kembali x
+        kembali (x * pangkat2(n) + x // pangkat2(64 - n)) % 18446744073709551616
+
+    ayat keccak256_hex(state, teks_masuk):
+        tabel_xor = state["tabel_xor"]
+        tabel_dan = state["tabel_dan"]
+        # byte masukan + padding pad10*1 domain Keccak (0x01 ... 0x80)
+        bait = []
+        untuk setiap c dalam teks_masuk:
+            bait = tambah(bait, kode_huruf(c))
+        jika panjang(bait) % 136 == 135 maka:
+            bait = tambah(bait, 129)
+        selain:
+            bait = tambah(bait, 1)
+            ulangi selama panjang(bait) % 136 != 135:
+                bait = tambah(bait, 0)
+            bait = tambah(bait, 128)
+        # serap (rate 136 byte, lane little-endian)
+        jalur = []
+        i = 0
+        ulangi selama i < 25:
+            jalur = tambah(jalur, 0)
+            i = i + 1
+        pangkat256 = [1, 256, 65536, 16777216, 4294967296, 1099511627776, 281474976710656, 72057594037927936]
+        blok = 0
+        ulangi selama blok < panjang(bait):
+            i = 0
+            ulangi selama i < 136:
+                b = bait[blok + i]
+                jika b != 0 maka:
+                    lane = i // 8
+                    jalur[lane] = xor64(tabel_xor, jalur[lane], b * pangkat256[i % 8])
+                i = i + 1
+            jalur = permutasi_keccak(state, jalur)
+            blok = blok + 136
+        # peras 32 byte
+        hasil = ""
+        i = 0
+        ulangi selama i < 32:
+            b = (jalur[i // 8] // pangkat256[i % 8]) % 256
+            hasil = hasil + ke_hex(b, 2)
+            i = i + 1
+        kembali hasil
+
+    ayat permutasi_keccak(state, jalur):
+        tabel_xor = state["tabel_xor"]
+        tabel_dan = state["tabel_dan"]
+        rc = [1, 32898, 9223372036854808714, 9223372039002292224, 32907, 2147483649, 9223372039002292353, 9223372036854808585, 138, 136, 2147516425, 2147483658, 2147516555, 9223372036854775947, 9223372036854808713, 9223372036854808579, 9223372036854808578, 9223372036854775936, 32778, 9223372039002259466, 9223372039002292353, 9223372036854808704, 2147483649, 9223372039002292232]
+        putaran = [[0, 36, 3, 41, 18], [1, 44, 10, 45, 2], [62, 6, 43, 15, 61], [28, 55, 25, 21, 56], [27, 20, 39, 8, 14]]
+        ronde = 0
+        ulangi selama ronde < 24:
+            # theta
+            c = []
+            x = 0
+            ulangi selama x < 5:
+                v = jalur[x]
+                v = xor64(tabel_xor, v, jalur[x + 5])
+                v = xor64(tabel_xor, v, jalur[x + 10])
+                v = xor64(tabel_xor, v, jalur[x + 15])
+                v = xor64(tabel_xor, v, jalur[x + 20])
+                c = tambah(c, v)
+                x = x + 1
+            d = []
+            x = 0
+            ulangi selama x < 5:
+                d = tambah(d, xor64(tabel_xor, c[(x + 4) % 5], putar64(c[(x + 1) % 5], 1)))
+                x = x + 1
+            i = 0
+            ulangi selama i < 25:
+                jalur[i] = xor64(tabel_xor, jalur[i], d[i % 5])
+                i = i + 1
+            # rho + pi
+            b_jalur = []
+            i = 0
+            ulangi selama i < 25:
+                b_jalur = tambah(b_jalur, 0)
+                i = i + 1
+            x = 0
+            ulangi selama x < 5:
+                y = 0
+                ulangi selama y < 5:
+                    b_jalur[y + 5 * ((2 * x + 3 * y) % 5)] = putar64(jalur[x + 5 * y], putaran[x][y])
+                    y = y + 1
+                x = x + 1
+            # chi
+            y = 0
+            ulangi selama y < 5:
+                x = 0
+                ulangi selama x < 5:
+                    bukan = 18446744073709551615 - b_jalur[(x + 1) % 5 + 5 * y]
+                    jalur[x + 5 * y] = xor64(tabel_xor, b_jalur[x + 5 * y], dan64(tabel_dan, bukan, b_jalur[(x + 2) % 5 + 5 * y]))
+                    x = x + 1
+                y = y + 1
+            # iota
+            jalur[0] = xor64(tabel_xor, jalur[0], rc[ronde])
+            ronde = ronde + 1
+        kembali jalur
+
+    # ---------- assembler EVM dua lintasan ----------
+    ayat pancar(state, item):
+        state["item"] = tambah(state["item"], item)
+
+    ayat op(state, nama):
+        kode = {"STOP": "00", "ADD": "01", "SUB": "03", "LT": "10", "GT": "11", "EQ": "14", "ISZERO": "15", "AND": "16", "SHR": "1c", "SHA3": "20", "CALLER": "33", "CALLVALUE": "34", "CALLDATALOAD": "35", "CALLDATASIZE": "36", "POP": "50", "MSTORE": "52", "SLOAD": "54", "SSTORE": "55", "JUMP": "56", "JUMPI": "57", "JUMPDEST": "5b", "GAS": "5a", "DUP1": "80", "SWAP1": "90", "CALL": "f1", "RETURN": "f3", "REVERT": "fd"}
+        pancar(state, ["op", kode[nama]])
+
+    ayat op_hex(state, hexbyte):
+        pancar(state, ["op", hexbyte])
+
+    ayat push_angka(state, n):
+        jika n == 0 maka:
+            pancar(state, ["push", 1, "00"])
+        selain:
+            hex = ke_hex(n, 64)
+            ulangi selama panjang(hex) > 2 dan potong(hex, 0, 2) == "00":
+                hex = potong(hex, 2, panjang(hex))
+            pancar(state, ["push", panjang(hex) // 2, hex])
+
+    ayat push_hex(state, hex):
+        pancar(state, ["push", panjang(hex) // 2, hex])
+
+    ayat label(state, nama):
+        pancar(state, ["label", nama])
+
+    ayat push_label(state, nama):
+        pancar(state, ["pushlabel", nama])
+
+    ayat lompat_gagal(state):
+        tafsir: Syarat sudah di tumpukan; lompat ke revert bersama.
+        push_label(state, "gagal")
+        op(state, "JUMPI")
+
+    ayat rakit(state):
+        # lintasan 1: offset label
+        offset_label = {}
+        posisi = 0
+        untuk setiap item dalam state["item"]:
+            jika item[0] == "label" maka:
+                offset_label[item[1]] = posisi
+            selain jika item[0] == "op" maka:
+                posisi = posisi + 1
+            selain jika item[0] == "push" maka:
+                posisi = posisi + 1 + item[1]
+            selain:
+                posisi = posisi + 3
+        # lintasan 2: pancarkan hex
+        hasil = ""
+        untuk setiap item dalam state["item"]:
+            jika item[0] == "op" maka:
+                hasil = hasil + item[1]
+            selain jika item[0] == "push" maka:
+                hasil = hasil + ke_hex(95 + item[1], 2) + item[2]
+            selain jika item[0] == "pushlabel" maka:
+                hasil = hasil + "61" + ke_hex(offset_label[item[1]], 4)
+        kembali hasil
+
+    # ---------- pembantu codegen ----------
+    ayat indeks_param(state, nama):
+        i = 0
+        ulangi selama i < panjang(state["param"]):
+            jika state["param"][i][0] == nama maka:
+                kembali i
+            i = i + 1
+        kembali 0 - 1
+
+    ayat tipe_nilai(state, nama):
+        jika nama == "pengirim" maka:
+            kembali "address"
+        jika nama == "nilai" maka:
+            kembali "uint256"
+        i = indeks_param(state, nama)
+        jika i < 0 maka:
+            kembali ""
+        jika state["param"][i][1] == "alamat" maka:
+            kembali "address"
+        kembali "uint256"
+
+    ayat muat_nilai(state, nama):
+        jika nama == "pengirim" maka:
+            op(state, "CALLER")
+            kembali benar
+        jika nama == "nilai" maka:
+            op(state, "CALLVALUE")
+            kembali benar
+        i = indeks_param(state, nama)
+        jika i < 0 maka:
+            state["galat"] = "nilai tidak dikenal: " + nama
+            kembali salah
+        push_angka(state, 4 + 32 * i)
+        op(state, "CALLDATALOAD")
+        jika state["param"][i][1] == "alamat" maka:
+            push_hex(state, "ffffffffffffffffffffffffffffffffffffffff")
+            op(state, "AND")
+        kembali benar
+
+    ayat kunci_peta(state, slot):
+        tafsir: Alamat kunci di tumpukan -> kunci storage mapping:
+        tafsir: keccak256(alamat ++ slot) lewat SHA3 mesin.
+        push_angka(state, 0)
+        op(state, "MSTORE")
+        push_angka(state, slot)
+        push_angka(state, 32)
+        op(state, "MSTORE")
+        push_angka(state, 64)
+        push_angka(state, 0)
+        op(state, "SHA3")
+
+    ayat slot_state(state, nama):
+        jika tidak ada_kunci(state["slot"], nama) maka:
+            state["galat"] = "amanah peta tidak dideklarasikan: " + nama
+            kembali 0 - 1
+        kembali state["slot"][nama]
+
+    ayat urai_peta(teks):
+        tafsir: "saldo_bersih[pengirim]" -> [nama, kunci]
+        buka = cari(teks, "[")
+        tutup = cari(teks, "]")
+        jika buka < 0 atau tutup < 0 maka:
+            kembali ["", ""]
+        kembali [rapikan(potong(teks, 0, buka)), rapikan(potong(teks, buka + 1, tutup))]
+
+    # ---------- kompilasi pernyataan ----------
+    ayat kompilasi_hisab(state, baris):
+        sisa = rapikan(potong(baris, 6, panjang(baris)))
+        buka = cari(sisa, "(")
+        nama = rapikan(potong(sisa, 0, buka))
+        arg_teks = potong(sisa, buka + 1, panjang(sisa) - 1)
+        arg = []
+        jika panjang(rapikan(arg_teks)) > 0 maka:
+            untuk setiap a dalam pisah(arg_teks, ","):
+                arg = tambah(arg, rapikan(a))
+        tipe = []
+        terindeks = []
+        data = []
+        untuk setiap a dalam arg:
+            t = tipe_nilai(state, a)
+            jika t == "" maka:
+                state["galat"] = "argumen hisab tidak dikenal: " + a
+            tipe = tambah(tipe, t)
+            jika t == "address" maka:
+                terindeks = tambah(terindeks, a)
+            selain:
+                data = tambah(data, a)
+        tandatangan = nama + "(" + gabung(tipe, ",") + ")"
+        topic = keccak256_hex(state, tandatangan)
+        # data event ke memori 0, 32, ...
+        i = 0
+        ulangi selama i < panjang(data):
+            muat_nilai(state, data[i])
+            push_angka(state, 32 * i)
+            op(state, "MSTORE")
+            i = i + 1
+        # topic terindeks terbalik, lalu topic0, ukuran, offset
+        i = panjang(terindeks) - 1
+        ulangi selama i >= 0:
+            muat_nilai(state, terindeks[i])
+            i = i - 1
+        push_hex(state, topic)
+        push_angka(state, 32 * panjang(data))
+        push_angka(state, 0)
+        op_hex(state, ke_hex(160 + 1 + panjang(terindeks), 2))
+
+    ayat kompilasi_syarat(state, syarat):
+        tafsir: Syarat penjaga: "x == 0" atau "x > peta[pengirim]".
+        jika berakhir_dengan(syarat, "== 0") maka:
+            nama = rapikan(potong(syarat, 0, panjang(syarat) - 4))
+            muat_nilai(state, nama)
+            op(state, "ISZERO")
+            lompat_gagal(state)
+            kembali
+        pos = cari(syarat, " > ")
+        jika pos >= 0 maka:
+            nama = rapikan(potong(syarat, 0, pos))
+            peta = urai_peta(rapikan(potong(syarat, pos + 3, panjang(syarat))))
+            slot = slot_state(state, peta[0])
+            muat_nilai(state, peta[1])
+            kunci_peta(state, slot)
+            op(state, "SLOAD")
+            muat_nilai(state, nama)
+            op(state, "GT")
+            lompat_gagal(state)
+            kembali
+        state["galat"] = "syarat di luar subset: " + syarat
+
+    ayat kompilasi_pernyataan(state, baris):
+        jika baris == "gagal" maka:
+            push_label(state, "gagal")
+            op(state, "JUMP")
+            kembali
+        jika mulai_dengan(baris, "hisab ") maka:
+            kompilasi_hisab(state, baris)
+            kembali
+        jika mulai_dengan(baris, "kirim(") maka:
+            arg_teks = potong(baris, 6, panjang(baris) - 1)
+            arg = pisah(arg_teks, ",")
+            jika panjang(arg) != 2 atau rapikan(arg[0]) != "pengirim" maka:
+                state["galat"] = "kirim hanya ke pengirim dalam subset: " + baris
+                kembali
+            push_angka(state, 0)
+            push_angka(state, 0)
+            push_angka(state, 0)
+            push_angka(state, 0)
+            muat_nilai(state, rapikan(arg[1]))
+            op(state, "CALLER")
+            op(state, "GAS")
+            op(state, "CALL")
+            op(state, "ISZERO")
+            lompat_gagal(state)
+            kembali
+        jika mulai_dengan(baris, "kembali ") maka:
+            peta = urai_peta(rapikan(potong(baris, 8, panjang(baris))))
+            slot = slot_state(state, peta[0])
+            muat_nilai(state, peta[1])
+            kunci_peta(state, slot)
+            op(state, "SLOAD")
+            push_angka(state, 0)
+            op(state, "MSTORE")
+            push_angka(state, 32)
+            push_angka(state, 0)
+            op(state, "RETURN")
+            kembali
+        pos = cari(baris, " = ")
+        jika pos >= 0 maka:
+            kiri = urai_peta(rapikan(potong(baris, 0, pos)))
+            kanan = rapikan(potong(baris, pos + 3, panjang(baris)))
+            slot = slot_state(state, kiri[0])
+            pos_tambah = cari(kanan, " + ")
+            pos_kurang = cari(kanan, " - ")
+            jika pos_tambah >= 0 maka:
+                sumber = urai_peta(rapikan(potong(kanan, 0, pos_tambah)))
+                penambah = rapikan(potong(kanan, pos_tambah + 3, panjang(kanan)))
+                jika sumber[0] != kiri[0] atau sumber[1] != kiri[1] maka:
+                    state["galat"] = "penugasan peta harus ke dirinya: " + baris
+                    kembali
+                muat_nilai(state, kiri[1])
+                kunci_peta(state, slot)
+                op(state, "DUP1")
+                op(state, "SLOAD")
+                muat_nilai(state, penambah)
+                op(state, "ADD")
+                op(state, "SWAP1")
+                op(state, "SSTORE")
+                kembali
+            jika pos_kurang >= 0 maka:
+                sumber = urai_peta(rapikan(potong(kanan, 0, pos_kurang)))
+                pengurang = rapikan(potong(kanan, pos_kurang + 3, panjang(kanan)))
+                jika sumber[0] != kiri[0] atau sumber[1] != kiri[1] maka:
+                    state["galat"] = "penugasan peta harus ke dirinya: " + baris
+                    kembali
+                muat_nilai(state, kiri[1])
+                kunci_peta(state, slot)
+                op(state, "DUP1")
+                op(state, "SLOAD")
+                muat_nilai(state, pengurang)
+                op(state, "SWAP1")
+                op(state, "SUB")
+                op(state, "SWAP1")
+                op(state, "SSTORE")
+                kembali
+        state["galat"] = "pernyataan di luar subset EVM: " + baris
+
+    ayat kompilasi_ayat(state, fungsi):
+        state["param"] = fungsi["param"]
+        label(state, "fn_" + fungsi["nama"])
+        op(state, "JUMPDEST")
+        op(state, "POP")
+        jika panjang(fungsi["param"]) > 0 maka:
+            push_angka(state, 4 + 32 * panjang(fungsi["param"]))
+            op(state, "CALLDATASIZE")
+            op(state, "LT")
+            lompat_gagal(state)
+        terbayar = salah
+        untuk setiap b dalam fungsi["badan"]:
+            jika mengandung(b, "nilai") maka:
+                terbayar = benar
+        jika terbayar maka:
+            op(state, "CALLVALUE")
+            op(state, "ISZERO")
+            lompat_gagal(state)
+        selain:
+            op(state, "CALLVALUE")
+            lompat_gagal(state)
+        i = 0
+        ulangi selama i < panjang(fungsi["badan"]):
+            b = fungsi["badan"][i]
+            jika mulai_dengan(b, "jika ") dan berakhir_dengan(b, "maka:") maka:
+                jika i + 1 >= panjang(fungsi["badan"]) atau fungsi["badan"][i + 1] != "gagal" maka:
+                    state["galat"] = "penjaga jika harus diikuti gagal: " + b
+                    kembali
+                kompilasi_syarat(state, rapikan(potong(b, 5, panjang(b) - 5)))
+                i = i + 2
+            selain:
+                kompilasi_pernyataan(state, b)
+                i = i + 1
+            jika panjang(state["galat"]) > 0 maka:
+                kembali
+        op(state, "STOP")
+
+    # ---------- urai program + dispatcher ----------
+    ayat utama:
+        a = argumen()
+        jika panjang(a) == 0 maka:
+            ucap("Pakai: theones kripto/evm/compiler-evm.ones kripto/vault-mini.ones")
+            kembali
+        jalur = taubat(a[0])
+        isi = ""
+        tawakkal:
+            isi = baca_berkas(jalur)
+        jika_gagal galat_baca:
+            tawakkal:
+                isi = baca_berkas("../" + jalur)
+            jika_gagal galat_baca2:
+                isi = baca_berkas("../../" + jalur)
+        tafsir: Isi berkas tetap haram selama kompilasi; taubat() akan
+        tafsir: membuang karakter seperti > dari syarat penjaga.
+        baris_bersih = []
+        untuk setiap b dalam pisah(isi, "\n"):
+            r = rapikan(b)
+            jika panjang(r) > 0 dan tidak mulai_dengan(r, "tafsir:") dan tidak mulai_dengan(r, "#") maka:
+                baris_bersih = tambah(baris_bersih, r)
+        jika panjang(baris_bersih) < 2 atau baris_bersih[0] != "bismillah" maka:
+            ucap("GALAT KOMPILER: program tanpa bismillah ditolak")
+            kembali
+        jika tidak mulai_dengan(baris_bersih[1], "niat:") maka:
+            ucap("GALAT KOMPILER: program tanpa niat ditolak")
+            kembali
+        tabel = buat_tabel()
+        state = {"item": [], "slot": {}, "param": [], "galat": "", "tabel_xor": tabel[0], "tabel_dan": tabel[1]}
+        fungsi_semua = []
+        slot_berikut = 0
+        i = 2
+        ulangi selama i < panjang(baris_bersih):
+            b = baris_bersih[i]
+            jika mulai_dengan(b, "surah ") maka:
+                i = i + 1
+            selain jika mulai_dengan(b, "amanah ") dan berakhir_dengan(b, ": peta") maka:
+                nama = rapikan(potong(b, 7, panjang(b) - 6))
+                peta_slot = state["slot"]
+                peta_slot[nama] = slot_berikut
+                state["slot"] = peta_slot
+                slot_berikut = slot_berikut + 1
+                i = i + 1
+            selain jika mulai_dengan(b, "ayat ") maka:
+                sisa = potong(b, 5, panjang(b))
+                buka = cari(sisa, "(")
+                tutup = cari(sisa, ")")
+                nama = rapikan(potong(sisa, 0, buka))
+                param_teks = rapikan(potong(sisa, buka + 1, tutup))
+                param = []
+                jika panjang(param_teks) > 0 maka:
+                    untuk setiap p dalam pisah(param_teks, ","):
+                        bagian = pisah(p, ":")
+                        param = tambah(param, [rapikan(bagian[0]), rapikan(bagian[1])])
+                badan = []
+                i = i + 1
+                ulangi selama i < panjang(baris_bersih) dan tidak mulai_dengan(baris_bersih[i], "ayat ") dan tidak (mulai_dengan(baris_bersih[i], "amanah ") dan berakhir_dengan(baris_bersih[i], ": peta")):
+                    badan = tambah(badan, baris_bersih[i])
+                    i = i + 1
+                fungsi_semua = tambah(fungsi_semua, {"nama": nama, "param": param, "badan": badan})
+            selain:
+                state["galat"] = "baris di luar subset EVM: " + b
+                i = i + 1
+        jika panjang(state["galat"]) > 0 maka:
+            ucap(halal("GALAT KOMPILER: " + state["galat"]))
+            kembali
+        # dispatcher: calldata < 4 byte (termasuk ETH tanpa catatan) ditolak
+        push_angka(state, 4)
+        op(state, "CALLDATASIZE")
+        op(state, "LT")
+        lompat_gagal(state)
+        push_angka(state, 0)
+        op(state, "CALLDATALOAD")
+        push_angka(state, 224)
+        op(state, "SHR")
+        untuk setiap f dalam fungsi_semua:
+            tipe = []
+            untuk setiap p dalam f["param"]:
+                jika p[1] == "alamat" maka:
+                    tipe = tambah(tipe, "address")
+                selain:
+                    tipe = tambah(tipe, "uint256")
+            tandatangan = f["nama"] + "(" + gabung(tipe, ",") + ")"
+            selector = potong(keccak256_hex(state, tandatangan), 0, 8)
+            op(state, "DUP1")
+            push_hex(state, selector)
+            op(state, "EQ")
+            push_label(state, "fn_" + f["nama"])
+            op(state, "JUMPI")
+        op(state, "POP")
+        push_label(state, "gagal")
+        op(state, "JUMP")
+        label(state, "gagal")
+        op(state, "JUMPDEST")
+        push_angka(state, 0)
+        push_angka(state, 0)
+        op(state, "REVERT")
+        untuk setiap f dalam fungsi_semua:
+            kompilasi_ayat(state, f)
+            jika panjang(state["galat"]) > 0 maka:
+                ucap(halal("GALAT KOMPILER: " + state["galat"]))
+                kembali
+        runtime = rakit(state)
+        ukuran = panjang(runtime) // 2
+        init = "61" + ke_hex(ukuran, 4) + "600e600039" + "61" + ke_hex(ukuran, 4) + "6000f3"
+        ucap(halal("0x" + init + runtime))

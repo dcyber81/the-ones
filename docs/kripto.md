@@ -51,6 +51,14 @@ Vault amanah multi-pengguna dalam THE ONES murni. Skenarionya:
 
 Jalankan: `python3 theones.py kripto/vault.ones`
 
+## Jalur utama sekarang: langsung ke bytecode
+
+Solidity hanya jembatan; rantai EVM berbicara bytecode.
+`kripto/evm/compiler-evm.ones` mengompilasi `kripto/vault-mini.ones`
+langsung menjadi bytecode EVM tanpa Solidity — lihat
+[docs/kripto-evm.md](kripto-evm.md). Kontrak Solidity di bawah tetap
+disimpan sebagai referensi pembanding.
+
 ## Implementasi referensi: `kripto/AmanahVault.sol`
 
 Aturan yang sama dalam Solidity (ter-compile dengan Foundry/solc

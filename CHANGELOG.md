@@ -5,6 +5,13 @@ Semua perubahan penting THE ONES dicatat di sini (hisab versi).
 ## [Belum rilis] — self-hosting
 
 ### Ditambah
+- **Compiler EVM langsung** ("Ko diterjemahkan?"): 
+  `kripto/evm/compiler-evm.ones` — compiler murni dalam THE ONES
+  (termasuk Keccak-256 sendiri) yang mengubah `kripto/vault-mini.ones`
+  langsung menjadi bytecode EVM 491 byte, tanpa Solidity. Terbukti
+  deploy + skenario setor/karantina/tarik + 7 penolakan di anvil
+  lokal (`tests/test_evm.py`, 30 pemeriksaan). Lihat
+  `docs/kripto-evm.md`.
 - **Kripto**: `kripto/vault.ones` (vault amanah multi-pengguna:
   karantina dana asing sampai tabayyun, penarikan hanya pemilik,
   zakat 1/40 eksak, waris An-Nisa eksak, buku besar hisab),

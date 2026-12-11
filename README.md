@@ -107,8 +107,10 @@ docs/keamanan-kontrak.md  desain halal/haram untuk keamanan smart contract
 docs/self-hosting.md  bootstrap dengan jujur + peta jalan kemandirian
 docs/bukti.md       yang terbukti + cara membuktikannya (bash bukti.sh)
 docs/sari-alquran.md  peta sari Al-Qur'an per ranah → fitur/pustaka/contoh
-kripto/             vault amanah kripto: model .ones + referensi Solidity
+kripto/             vault amanah kripto: model .ones, compiler EVM langsung
+                    (tanpa Solidity) + referensi Solidity pembanding
 docs/kripto.md      prinsip THE ONES di sistem kripto
+docs/kripto-evm.md  THE ONES -> bytecode EVM langsung, tanpa jembatan Solidity
 bukti.sh            bukti yang bisa dijalankan: invarian + self-host berlapis dua
 tests/run_tests.py  suite penuh: contoh, galat, self-host, properti (109 pemeriksaan)
 tests/test_properti.py  1.740 kasus acak ber-seed, invarian prinsip ditegakkan
