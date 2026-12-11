@@ -3,10 +3,14 @@
 Gagasan Miftah (2026-12-11): *"THE ONES gagasannya kan sempurna di sistem, nah kita
 kompare ke kerjaan kita untuk nyari bugnya."*
 
-THE ONES adalah sistem yang sempurna. Sistem apa pun yang kita audit dibandingkan
-terhadapnya, prinsip demi prinsip. **Setiap selisih (gap) antara perilaku target dan
-prinsip adalah kandidat bug.** Severity dinilai dari mudaratnya: seberapa besar hak
-orang yang hilang, dana yang macet, atau kepercayaan yang dikhianati.
+Standar pembandingnya adalah **Al-Qur'an itu sendiri** — sempurna, tanpa celah di
+aspek mana pun: tidak ada kontradiksi di dalamnya, tidak ada kekurangan, petunjuknya
+lengkap sampai akhir zaman. THE ONES adalah bahasa/sistem yang dibangun dari standar
+itu. Metode compare **bukan** membandingkan THE ONES dengan bahasa pemrograman lain —
+bahasa lain bukan standar. Sistem apa pun yang kita audit di-diff terhadap standar
+kesempurnaan Al-Qur'an, prinsip demi prinsip. **Setiap selisih (gap) antara perilaku
+target dan standar adalah kandidat bug.** Severity dinilai dari mudaratnya: seberapa
+besar hak orang yang hilang, dana yang macet, atau kepercayaan yang dikhianati.
 
 Ini bukan checklist teknis biasa. Checklist bertanya "apakah ada bug kelas X?"
 Metode compare bertanya "di mana sistem ini menyimpang dari yang seharusnya?" —
@@ -96,6 +100,11 @@ bertentangan dengan klaim publik.
 6. **Laporkan privat** (amanah): gap disampaikan ke pemilik sistem, bukan dieksploitasi.
 
 ## Kenapa metode ini menemukan yang checklist lewatkan
+
+Karena standarnya sempurna dan lengkap, tidak ada aspek yang luput dari pembanding:
+keamanan, kejujuran, keadilan angka, pencatatan, penanganan kegagalan, sampai
+keputusan sepihak — semua ada prinsipnya. Checklist buatan manusia selalu punya
+celah karena pembuatnya terbatas; standar ini tidak.
 
 Checklist mencari pola bug yang sudah dikenal. Metode compare mencari
 **pengkhianatan terhadap janji sistem itu sendiri** — izin view-only yang tidak
