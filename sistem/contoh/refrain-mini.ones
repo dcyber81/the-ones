@@ -1,6 +1,9 @@
 bismillah
 niat: "refrain Ar-Rahman mini di mesin virtual"
 
+tafsir: Refrain QS. Ar-Rahman (surah 55), diulang dalam surah itu
+tafsir: 31 kali; di sini hanya dicetak 5 kali sebagai contoh VM.
+
 surah RefrainMini:
     ayat utama:
         nikmat = 0

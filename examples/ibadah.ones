@@ -1,6 +1,10 @@
 bismillah
 niat: "ibadah terjaga: shalat, puasa, fidyah, kafarat, manasik"
 
+tafsir: Sumber ayat/hadits dan catatan ikhtilaf (takaran fidyah
+tafsir: 1 mud vs setengah/1 sha', pilihan kafarat sumpah) ada di
+tafsir: pustaka/ibadah.ones. Contoh hitung, bukan fatwa.
+
 surah ContohIbadah:
     impor "../pustaka/ibadah.ones"
 
@@ -12,7 +16,9 @@ surah ContohIbadah:
         ucap("Qada puasa: " + teks(qada_puasa(3)) + " hari")
         ucap("Fidyah 3 hari: Rp" + teks(fidyah_puasa(3, 25000)))
         ucap("Kafarat sumpah memberi makan 10 orang: Rp" + teks(kafarat_sumpah_makan(25000)))
-        ucap("Kafarat sumpah bila tidak mampu: puasa " + teks(kafarat_sumpah_puasa()) + " hari")
+        ucap("Pilihan kafarat sumpah: " + gabung(pilihan_kafarat_sumpah(), "; "))
+        ucap("Kafarat sumpah bila tidak mampu ketiganya: puasa " + teks(kafarat_sumpah_puasa()) + " hari")
+        ucap("Urutan kafarat zhihar: " + gabung(urutan_kafarat_zhihar(), " -> "))
         ucap("Kafarat zhihar memberi makan 60 orang: Rp" + teks(kafarat_zhihar_makan(25000)))
         hisab.catat("fidyah dan kafarat dihitung dengan parameter terbuka")
 

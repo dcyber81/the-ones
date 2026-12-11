@@ -3,7 +3,8 @@ niat: "belajar kamus: data berpasangan kunci dan nilai"
 
 tafsir: Kamus menyimpan pasangan kunci -> nilai, seperti
 tafsir: catatan rapi: nama, umur, kota. Di sini kamus juga
-tafsir: menjadi hasil hitung waris dari pustaka.
+tafsir: menjadi hasil hitung waris dari pustaka (An-Nisa: 11-12;
+tafsir: contoh hitung, bukan fatwa).
 surah BelajarKamus:
     impor "../pustaka/waris.ones"
 

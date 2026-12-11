@@ -10,11 +10,20 @@ tafsir: program .ones lain lalu menjalankannya:
 tafsir:
 tafsir:     python3 theones.py selfhost/theones.ones examples/sapa.ones
 tafsir:
-tafsir: theones.py hanyalah runtime bootstrap (pencetak mushaf pertama);
-tafsir: bahasa THE ONES didefinisikan oleh SPEC.md dan implementasi ini.
-tafsir: Lihat docs/self-hosting.md untuk penjelasan bootstrap-nya.
+tafsir: theones.py hanyalah runtime bootstrap (penopang awal, bukan
+tafsir: mushaf dan bukan sumber kebenaran agama); bahasa THE ONES
+tafsir: didefinisikan oleh SPEC.md dan implementasi ini. Kesempurnaan
+tafsir: milik Al-Qur'an; interpreter ini usaha manusia yang bisa
+tafsir: keliru dan terus diperbaiki, bukan fatwa. Lihat
+tafsir: docs/self-hosting.md untuk penjelasan bootstrap-nya.
+tafsir: Interpreter ini tidak mencatat hisab.catat sendiri: hisab
+tafsir: yang dicetak adalah hisab program target yang ia jalankan,
+tafsir: agar catatan target tidak tercampur catatan penafsirnya.
+tafsir: Disiplinnya tetap bismillah + niat di kepala program, dan
+tafsir: program target tanpa bismillah/niat ditolak.
 tafsir:
-tafsir: Catatan desain: inti bahasa v0.2 tidak punya kamus dan tidak bisa
+tafsir: Catatan desain: saat ditulis, inti bahasa (v0.2) belum punya
+tafsir: kamus dan tidak bisa
 tafsir: mengubah isi daftar di tempat, jadi interpreter ini ditulis
 tafsir: fungsional — keadaan (posisi parser, lingkungan variabel, hisab)
 tafsir: diteruskan lewat nilai kembali, bukan diubah diam-diam. Setiap

@@ -1,7 +1,9 @@
 bismillah
 niat: "scheduler adil: timbangan lurus untuk waktu CPU"
 
-tafsir: Adil (Ar-Rahman: 7-9) di lapisan scheduler: waktu CPU dibagi
+tafsir: Adil (inspirasi QS. Ar-Rahman 55:7-9 tentang timbangan;
+tafsir: analogi desain, bukan klaim ayat itu membahas CPU) di
+tafsir: lapisan scheduler: waktu CPU dibagi
 tafsir: menurut hak (bobot) tiap proses, bukan siapa paling serakah.
 tafsir: Simulator ini membandingkan weighted round-robin (adil)
 tafsir: lawan serakah (bobot terbesar jalan sampai selesai), lalu

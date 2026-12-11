@@ -10,3 +10,4 @@ surah ModulSalam:
     ayat utama:
         ucap(salam("dunia"))
         ucap("(modul dijalankan sendiri)")
+        hisab.catat("modul salam dijalankan sendiri")

@@ -1,6 +1,10 @@
 bismillah
 niat: "muamalah yang jelas: akad ridha, utang dicatat, timbangan adil"
 
+tafsir: Rujukan ayat ada di pustaka/muamalah.ones. Contoh ini
+tafsir: alat catat/periksa, bukan fatwa; riba ditandai untuk
+tafsir: dihindari, bukan dibenarkan.
+
 surah ContohMuamalah:
     impor "../pustaka/muamalah.ones"
 

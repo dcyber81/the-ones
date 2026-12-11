@@ -3,7 +3,9 @@
 Dokumen desain: bagaimana sistem tipe `halal`/`haram` THE ONES — yang
 sudah berjalan di interpreter — diperluas menjadi bahasa keamanan untuk
 smart contract. Ini desain, bukan kode produksi; pseudocode di bawah
-menunjukkan bentuknya.
+menunjukkan bentuknya. Istilah halal/haram di sini status verifikasi
+data dalam rancangan bahasa (tabayyun Al-Hujurat: 6, amanah
+An-Nisa: 58), bukan fatwa bahwa suatu kontrak tertentu halal.
 
 ## Masalahnya
 
@@ -80,8 +82,9 @@ Perhatikan apa yang **tidak bisa ditulis** di bahasa ini:
 ## Kenapa ini baru
 
 Taint tracking ada di riset keamanan (mis. tipe keamanan informasi),
-dan `immutable` ada di Solidity. Yang belum ada adalah gabungannya
-sebagai **sistem tipe aliran dana yang wajib**: status halal/haram
+dan `immutable` ada di Solidity. Usulan THE ONES adalah gabungannya
+sebagai **sistem tipe aliran dana yang wajib** (klaim kebaruan atas
+gabungan ini belum kami buktikan lewat survei literatur): status halal/haram
 menempel pada setiap nilai, menular lewat operasi, dan hanya bisa
 dibersihkan lewat verifikasi yang dinyatakan eksplisit — dibingkai oleh
 konsep yang sudah dipahami ratusan juta orang: halal, haram, amanah,
@@ -94,9 +97,13 @@ bertanya "pantas jalan nggak?"
    data; `amanah`, `tabayyun`, `taubat`, `hisab` ditegakkan mekanis.
 2. **Berikutnya:** pemeriksa statis (analisis aliran sebelum program
    jalan) + anotasi konteks halal yang bisa dideklarasikan pengguna.
-3. **Kontrak:** transpiler subset THE ONES → Solidity/Yul dengan
-   pemeriksaan taint saat kompilasi; `amanah` → `immutable`,
-   `hisab.catat` → event, `tawakkal` → pola pull-payment.
+3. **Kontrak:** jalur utama `.ones` → bytecode EVM langsung (sudah
+   ada subsetnya, lihat `docs/kripto-evm.md`); transpiler subset
+   THE ONES → Solidity/Yul hanya sebagai jembatan/referensi
+   pembanding (`kripto/AmanahVault.sol` pun demikian: belum diaudit,
+   tidak di-deploy, bukan untuk dana nyata), dengan pemeriksaan
+   taint saat kompilasi; `amanah` → `immutable`, `hisab.catat` →
+   event, `tawakkal` → pola pull-payment.
 4. **Verifikasi:** uji properti — tidak ada jalur dari sumber haram ke
    `kirim` tanpa melewati `tabayyun`/`taubat`.
 

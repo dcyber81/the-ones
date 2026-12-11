@@ -71,7 +71,7 @@ harapan = {
                          "Assalamualaikum, para pembelajar THE ONES!"],
     "zakat.ones": ["Nisab zakat mal: Rp85000000",
                    "Zakat mal: Rp2500000",
-                   "Zakat fitrah 4 jiwa: Rp150000"],
+                   "Zakat fitrah 4 jiwa: 10 kg makanan pokok"],
     "kamus.ones": ["Fatimah tinggal di Jakarta",
                    "Kunci kamus: [nama, umur, kota, hafalan]",
                    "Bagian anak laki-laki: Rp85000000"],

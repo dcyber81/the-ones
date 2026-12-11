@@ -2,30 +2,55 @@ bismillah
 niat: "pustaka zakat THE ONES: hitung zakat dengan pecahan eksak"
 
 tafsir: Pakai dengan: impor "../pustaka/zakat.ones"
-tafsir: Perhitungan sederhana untuk belajar dan perkiraan.
-tafsir: Untuk kewajiban sungguhan, tanyakan kepada ulama/amil setempat.
+tafsir: Perintah zakat dalam Al-Qur'an (mis. At-Taubah: 103;
+tafsir: hasil bumi Al-An'am: 141); nisab dan kadar rincinya dari
+tafsir: hadits Nabi Muhammad shallallahu alaihi wasallam.
+tafsir: Perhitungan sederhana untuk belajar dan perkiraan,
+tafsir: BUKAN FATWA. Untuk kewajiban sungguhan, tanyakan
+tafsir: kepada ulama/amil setempat.
 surah Zakat:
     ayat nisab_mal(harga_emas_per_gram):
-        tafsir: Nisab zakat mal = 85 gram emas.
+        tafsir: Nisab zakat mal = 85 gram emas (20 dinar;
+        tafsir: hadits riwayat Abu Dawud dan Ibnu Majah).
+        tafsir: Model ini hanya nisab emas; nisab perak dan
+        tafsir: rincian jenis harta lain tidak dimodelkan.
         kembali 85 * harga_emas_per_gram
 
     ayat zakat_mal(harta, harga_emas_per_gram):
-        tafsir: 2,5% (1/40) dari harta bila mencapai nisab dan haul;
+        tafsir: 2,5% (1/40) dari harta bila mencapai nisab dan haul
+        tafsir: (kadar 1/40 dari hadits, mis. riwayat Abu Dawud);
         tafsir: 0 bila di bawah nisab. Hasil pecahan eksak.
+        tafsir: Haul TIDAK diperiksa fungsi ini — pemanggil yang
+        tafsir: memastikan harta sudah dimiliki satu tahun hijriah.
         jika harta < nisab_mal(harga_emas_per_gram) maka:
             kembali 0
         kembali harta * pecahan(1, 40)
 
     ayat zakat_pertanian(hasil_kg, diairi_sendiri):
-        tafsir: Nisab 5 wasaq = 653 kg. Tadah hujan/sungai: 10% (1/10).
-        tafsir: Diairi sendiri dengan biaya: 5% (1/20).
+        tafsir: Nisab 5 wasaq (hadits muttafaq 'alaih, riwayat
+        tafsir: Bukhari dan Muslim) — 5 wasaq = 300 sha', lazim
+        tafsir: diperkirakan +-653 kg; angka kg persisnya bergantung
+        tafsir: takaran/jenis hasil, jadi 653 di sini perkiraan.
+        tafsir: Tadah hujan/sungai: 10% (1/10); diairi dengan biaya
+        tafsir: sendiri: 5% (1/20) — hadits riwayat Bukhari.
+        tafsir: Zakat pertanian tanpa haul: ditunaikan saat panen.
         jika hasil_kg < 653 maka:
             kembali 0
         jika diairi_sendiri maka:
             kembali hasil_kg * pecahan(1, 20)
         kembali hasil_kg * pecahan(1, 10)
 
+    ayat zakat_fitrah_kg(jiwa):
+        tafsir: Zakat fitrah 1 sha' makanan pokok per jiwa (hadits
+        tafsir: muttafaq 'alaih, riwayat Bukhari dan Muslim dari
+        tafsir: Ibnu Umar). 1 sha' lazim diperkirakan +-2,5 kg
+        tafsir: makanan pokok di Indonesia; berat persisnya
+        tafsir: bergantung jenis makanannya.
+        kembali jiwa * pecahan(5, 2)
+
     ayat zakat_fitrah(jiwa, harga_beras_per_kg):
-        tafsir: 2,5 kg makanan pokok per jiwa, diuangkan dengan
-        tafsir: harga beras per kg.
-        kembali jiwa * pecahan(5, 2) * harga_beras_per_kg
+        tafsir: Nilai uang dari zakat_fitrah_kg dengan harga beras
+        tafsir: per kg. Bentuk asal fitrah adalah makanan pokok;
+        tafsir: pembayaran dengan uang diperselisihkan ulama —
+        tafsir: ikuti ketentuan amil/ulama setempat, bukan fatwa.
+        kembali zakat_fitrah_kg(jiwa) * harga_beras_per_kg

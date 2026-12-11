@@ -14,9 +14,11 @@ Semua perubahan penting THE ONES dicatat di sini (hisab versi).
   `docs/kripto-evm.md`.
 - **Kripto**: `kripto/vault.ones` (vault amanah multi-pengguna:
   karantina dana asing sampai tabayyun, penarikan hanya pemilik,
-  zakat 1/40 eksak, waris An-Nisa eksak, buku besar hisab),
-  `kripto/AmanahVault.sol` (implementasi referensi Solidity —
-  ter-compile, belum diaudit, tidak di-deploy), `docs/kripto.md`,
+  zakat 1/40 eksak — kadar dari hadits, lihat `docs/hadits.md` —,
+  waris An-Nisa eksak, buku besar hisab),
+  `kripto/AmanahVault.sol` (jembatan/referensi pembanding Solidity
+  saja, bukan jalur utama — ter-compile, belum diaudit, tidak
+  di-deploy, bukan untuk dana nyata), `docs/kripto.md`,
   dan `tests/test_kripto.py` (28 pemeriksaan).
 - **Suite bukti** ("itu harus bisa terbukti"): `docs/bukti.md`,
   `bukti.sh`, dan `tests/test_properti.py` — 1.740 kasus acak
@@ -58,8 +60,9 @@ Semua perubahan penting THE ONES dicatat di sini (hisab versi).
   ("Maksudmu 'nama'?") untuk variabel/kunci yang salah ketik.
 - **Pustaka standar** `pustaka/`: `matematika.ones` (faktorial,
   prima, fpb, kpk), `teks.ones`, `zakat.ones` (mal/pertanian/
-  fitrah, pecahan eksak), `waris.ones` (pembagian waris An-Nisa
-  sederhana, hasil kamus).
+  fitrah, pecahan eksak; kadar/nisab dari hadits — sumber dan batas
+  konversinya di `docs/hadits.md`, bukan fatwa), `waris.ones`
+  (pembagian waris An-Nisa sederhana, hasil kamus).
 - Contoh `zakat.ones`, `kamus.ones`, `untuk-setiap.ones`,
   `belajar-04.ones` + Pelajaran 4 di `docs/belajar.md`.
 

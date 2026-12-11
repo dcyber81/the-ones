@@ -8,21 +8,35 @@ pragma solidity ^0.8.24;
 ///         dikarantina sampai tabayyun, zakat 1/40 eksak,
 ///         waris pecahan tetap An-Nisa, dan setiap perubahan
 ///         keadaan tercatat sebagai event (hisab).
-/// @dev    MODEL REFERENSI — belum diaudit, TIDAK di-deploy ke
-///         mana pun, jangan dipakai untuk dana sungguhan.
+/// @dev    MODEL REFERENSI/JEMBATAN SAJA — Solidity di sini hanya
+///         pembanding; jalur utama THE ONES adalah vault.ones dan
+///         bytecode langsung (kripto/evm/); belum diaudit,
+///         TIDAK di-deploy ke mana pun, jangan untuk dana
+///         sungguhan. Bukan fatwa dan bukan klaim "sesuai syariah":
+///         kesempurnaan milik Al-Qur'an, implementasi ini usaha
+///         manusia yang bisa keliru; perkara sungguhan konsultasi
+///         ulama/amil dan ahli faraidh. Desain tanpa riba, gharar,
+///         judi/maysir, yield janji, undian, atau leverage.
 ///         Tidak ada admin, tidak ada pause, tidak ada upgrade,
 ///         dan tidak ada fungsi drain/sweep: secara desain tidak
 ///         ada jalan bagi siapa pun mengambil titipan orang lain.
 ///         Amil hanya bisa (a) melepas karantina ke saldo bersih
-///         pemiliknya setelah tabayyun dan (b) menyatakan wafat
-///         dengan hash bukti; amil tidak pernah menerima titipan
-///         selain zakat yang memang haknya.
+///         pemiliknya setelah tabayyun (QS. Al-Hujurat 49:6) dan
+///         (b) menyatakan wafat dengan hash bukti; amil tidak
+///         pernah menerima titipan selain zakat, dan zakat itu
+///         pun bukan hak pribadi amil semata — amil satu dari
+///         asnaf penerima zakat (QS. At-Taubah 9:60), penyaluran
+///         ke asnaf lain di luar model ini.
 contract AmanahVault {
     /// @notice Penerima zakat + pihak tabayyun. Ditetapkan sekali
     ///         saat deploy (amanah: tidak bisa diubah).
     address public immutable amil;
 
     uint256 public constant NISAB_GRAM_EMAS = 85;
+    /// @notice Pendekatan model: 365 hari. Haul zakat umumnya
+    ///         dihitung satu tahun qamariyah (sekitar 354 hari);
+    ///         angka ini penyederhanaan referensi, bukan ketetapan
+    ///         fikih — jangan jadikan patokan kewajiban sungguhan.
     uint256 public constant HAUL = 365 days;
 
     struct AhliWaris {
@@ -183,8 +197,12 @@ contract AmanahVault {
 
     /// @notice Zakat mal 1/40 (matematika integer eksak; sisa
     ///         pembagian tetap milik pemilik) bila saldo mencapai
-    ///         nisab 85 gram emas dan haul genap. Hanya pemilik
-    ///         yang menunaikan dari titipannya sendiri.
+    ///         nisab 85 gram emas dan haul genap menurut pendekatan
+    ///         HAUL di atas. Model hanya memeriksa saldo saat ini
+    ///         dan awal haul, bukan keberlangsungan nisab sepanjang
+    ///         haul dan bukan harta lain pemilik di luar vault.
+    ///         Hanya pemilik yang menunaikan dari titipannya
+    ///         sendiri. Bukan fatwa zakat kripto/ETH.
     /// @param hargaEmasPerGram harga emas per gram dalam wei,
     ///        dinyatakan pemanggil (oracle adalah urusan tabayyun
     ///        di luar model referensi ini).
@@ -234,12 +252,25 @@ contract AmanahVault {
         emit WafatDinyatakan(pemilik, hashBukti);
     }
 
-    /// @notice Pembagian waris pecahan tetap An-Nisa, dapat
-    ///         dieksekusi siapa pun karena tidak ada diskresi:
-    ///         ada anak laki-laki -> istri 1/8, ibu 1/6, anak
-    ///         laki-laki sisa. Sisa pembagian integer diberikan
-    ///         ke penerima sisa agar total = harta persis
-    ///         (timbangan lurus, tidak ada dana nyangkut).
+    /// @notice Pembagian waris model sederhana An-Nisa 4:11-12,
+    ///         dapat dieksekusi siapa pun karena tidak ada diskresi
+    ///         di dalam model: ada anak laki-laki -> istri 1/8
+    ///         (4:12, karena ada anak), ibu 1/6 (4:11, karena ada
+    ///         anak), anak laki-laki sisa. Tanpa anak laki-laki
+    ///         istri 1/4 (4:12), tetapi sisa ke ibu di cabang itu
+    ///         adalah PENYEDERHANAAN model (semacam radd), BUKAN
+    ///         bagian tetap ibu — bagian tetap ibu tanpa anak
+    ///         adalah 1/3 (4:11, bila tanpa saudara). Model belum
+    ///         menangani utang/wasiat (yang menurut 4:11-12 harus
+    ///         diselesaikan sebelum waris), 'aul, radd penuh,
+    ///         ayah, anak perempuan, saudara, kakek/nenek. Saldo
+    ///         karantina ikut dihitung sebagai harta di model ini
+    ///         padahal sumbernya belum tentu lolos tabayyun —
+    ///         keterbatasan yang harus diputuskan ahli faraidh
+    ///         sebelum pemakaian apa pun. Sisa pembagian integer
+    ///         diberikan ke penerima sisa agar total = harta
+    ///         persis (timbangan lurus, tidak ada dana nyangkut).
+    ///         Bukan fatwa waris.
     function bagiWaris(address pemilik) external antiReentransi {
         Akun storage a = akun[pemilik];
         if (!a.wafat) revert BelumDinyatakanWafat();

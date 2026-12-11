@@ -47,17 +47,19 @@ sejarah semua bahasa:
 - **Java** pertama ditulis dalam C/C++.
 
 Pola ini namanya **bootstrap**: kamu butuh satu alat pertama untuk
-membuat alat berikutnya. `theones.py` adalah alat pertama itu — anggap
-saja **pencetak mushaf pertama**: yang dicetak adalah isinya, dan isi
-itulah yang hidup. Bahasa THE ONES tidak didefinisikan oleh Python;
+membuat alat berikutnya. `theones.py` adalah alat pertama itu —
+tangga pertama yang tugasnya selesai begitu alat berikutnya berdiri
+(analogi tangga saja; program ini bukan mushaf dan tidak disamakan
+dengannya). Bahasa THE ONES tidak didefinisikan oleh Python;
 ia didefinisikan oleh [SPEC.md](../SPEC.md) dan oleh implementasi
 self-host-nya, `selfhost/theones.ones`. `theones.py` hanyalah
 **runtime bootstrap** — cukup untuk menjalankan interpreter THE ONES,
 yang kemudian menjalankan segalanya.
 
 Perbandingan standarnya pun bukan bahasa lain. Standar THE ONES adalah
-Al-Qur'an yang sempurna, tanpa celah dalam segala aspek; bahasa lain
-hanya pernah jadi tangga, bukan tolok ukur.
+Al-Qur'an yang diyakini sempurna, tanpa celah dalam segala aspek;
+bahasa lain hanya pernah jadi tangga, bukan tolok ukur — dan
+implementasi manusia ini tidak ikut sempurna.
 
 ## Apa yang sudah bisa dijalankan self-host?
 
@@ -129,7 +131,7 @@ interpreter self-host tidak tahu berkas mana yang harus ia jalankan.
    THE ONES, plus VM kecil. Runtime bootstrap menyusut jadi VM.
 3. **Kemudian**: compiler THE ONES → kode mesin (atau ke C sebagai
    perantara terakhir), ditulis dalam THE ONES. Pada titik itu
-   `theones.py` pensiun jadi arsip sejarah — pencetak pertama yang
+   `theones.py` pensiun jadi arsip sejarah — tangga pertama yang
    tugasnya selesai.
 4. **Sepanjang jalan**: setiap fitur bahasa baru wajib bisa
    diimplementasikan di self-host; kalau tidak bisa, fiturnya yang

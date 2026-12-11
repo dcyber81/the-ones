@@ -4,7 +4,9 @@ THE ONES — interpreter v0.3
 
 Bahasa pemrograman berdasarkan Al-Qur'an, gagasan Miftahul Amin (Miftah).
 Al-Qur'an adalah petunjuk bagi umat manusia sampai akhir zaman;
-prinsip-prinsipnya diaplikasikan ke dalam pemrograman.
+prinsip-prinsipnya diaplikasikan ke dalam pemrograman. Kesempurnaan
+milik Al-Qur'an; implementasi ini usaha manusia yang bisa keliru dan
+terus diperbaiki — ia bukan fatwa dan bukan pengganti ulama.
 
 Penggunaan:
     python3 theones.py program.ones [argumen...]
@@ -319,7 +321,9 @@ class Parser:
         self.ambil()
         self.harap_newline()
 
-        # niat wajib
+        # niat wajib: amal dengan niat (hadis innamal a'malu binniyat,
+        # muttafaq 'alaih — HR. Bukhari dan Muslim, dari Umar bin
+        # Khattab; tanpa nomor hadis agar tidak mengarang rujukan).
         if not self.cocok_nama("niat"):
             t = self.lihat()
             raise GalatTheOnes(
@@ -762,7 +766,7 @@ class Interpreter:
         finally:
             # Hisab selalu tercatat dan dicetak — termasuk saat program
             # gagal di tengah jalan. Catatan tidak ikut hilang bersama
-            # kegagalannya (prinsip hisab, Al-Isra: 14).
+            # kegagalannya (prinsip hisab, QS. Al-Isra' 17:14).
             if self.hisab:
                 print("=== HISAB ===")
                 for i, catatan in enumerate(self.hisab, start=1):

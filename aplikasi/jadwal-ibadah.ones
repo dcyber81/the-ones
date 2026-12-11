@@ -6,7 +6,9 @@ tafsir: sendiri sesuai jadwal shalat kota kamu (dari masjid/aplikasi
 tafsir: resmi setempat). Program ini tidak mengambil data dari luar
 tafsir: dan tidak mengklaim jamnya akurat untuk kotamu.
 tafsir: Jam disimpan sebagai amanah: sekali ditetapkan, tidak diubah
-tafsir: program di tengah jalan.
+tafsir: program di tengah jalan. "Terbit" adalah penanda matahari
+tafsir: terbit (akhir waktu Subuh), bukan shalat fardhu keenam;
+tafsir: shalat fardhu lima waktu, total 17 rakaat sehari.
 surah JadwalIbadah:
     ayat utama:
         amanah jadwal: halal = [
@@ -26,6 +28,8 @@ surah JadwalIbadah:
         hisab.catat("jadwal shalat hari ini ditampilkan")
 
         ucap("")
+        tafsir: Tasbih, tahmid, takbir masing-masing 33 kali
+        tafsir: sesudah shalat — hadits riwayat Muslim.
         ucap("== Dzikir sesudah shalat ==")
         dzikir = ["Subhanallah", "Alhamdulillah", "Allahu Akbar"]
         total = 0

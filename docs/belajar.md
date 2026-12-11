@@ -2,9 +2,11 @@
 
 Assalamualaikum! THE ONES adalah bahasa pemrograman yang dibangun dari
 prinsip-prinsip Al-Qur'an. Di bahasa ini, program dimulai dengan
-`bismillah`, harus menyatakan `niat`, dan diajarkan untuk memeriksa kabar
-sebelum percaya (`tabayyun`) — persis seperti yang Al-Qur'an ajarkan
-kepada kita.
+`bismillah`, harus menyatakan `niat` (hadits "sesungguhnya amal itu
+tergantung niatnya", riwayat Bukhari-Muslim dari Umar bin Khattab),
+dan diajarkan untuk memeriksa kabar sebelum percaya (`tabayyun`,
+Al-Hujurat: 6) — prinsipnya dari Al-Qur'an dan hadits, wujudnya
+sebagai aturan bahasa adalah rancangan THE ONES.
 
 ## Persiapan
 
@@ -115,12 +117,14 @@ untuk setiap kunci_profil dalam profil:
 
 ```theones
 ucap(1/3 + 1/6)          # 1/2, tepat
-ucap(120000000 * 1/8)    # bagian istri dalam waris, persis
+ucap(120000000 * 1/8)    # contoh: bagian istri bila ada anak (An-Nisa: 12)
 ```
 
-Itulah kenapa pembagian waris dan zakat di pustaka THE ONES
-(`pustaka/waris.ones`, `pustaka/zakat.ones`) tidak pernah kehilangan
-satu rupiah pun karena pembulatan. Kalau memang ingin bentuk desimal,
+Itulah kenapa hitungan waris dan zakat di pustaka THE ONES
+(`pustaka/waris.ones`, `pustaka/zakat.ones`) tidak kehilangan nilai
+karena pembulatan di dalam hitungannya. Pustaka itu alat belajar
+dengan cakupan sederhana, bukan fatwa — perkara waris/zakat sungguhan
+tanyakan kepada ahli ilmu. Kalau memang ingin bentuk desimal,
 minta secara sadar dengan `desimal(1/8)` → 0.125.
 
 Jalankan: `examples/belajar-04.ones`. Contoh lain: `examples/kamus.ones`,
@@ -194,3 +198,6 @@ surah Latihan:
 - Spesifikasi lengkap bahasa: [../SPEC.md](../SPEC.md).
 - Ingat selalu: niat yang baik, periksa sebelum percaya, jaga amanah,
   dan catat hisabmu. Selamat belajar!
+- Untuk orang tua/guru: batas antara prinsip Al-Qur'an/hadits dan
+  rancangan bahasa dijelaskan di `docs/hadits.md` dan
+  `docs/sari-alquran.md` (bukan tafsir, bukan fatwa).

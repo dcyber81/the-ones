@@ -1,7 +1,8 @@
 # THE ONES berbicara langsung ke EVM
 
 Pertanyaan Miftah: *"Ko diterjemahkan?"* — kenapa aturan vault amanah
-kemarin diterjemahkan ke Solidity (`kripto/AmanahVault.sol`)?
+kemarin diterjemahkan ke Solidity (`kripto/AmanahVault.sol`, yang
+sejak awal hanya jembatan/referensi pembanding, bukan jalur utama)?
 
 Jawaban jujurnya: rantai EVM tidak berbicara Solidity. Ia berbicara
 **bytecode** — instruksi mesin seperti `CALLER`, `SSTORE`, `LOG2`,
@@ -79,7 +80,9 @@ rantai publik tidak disentuh):
   `hisab Nama(...)`, dan `kembali peta[pengirim]`. Di luar itu
   compiler menolak dengan galat yang jelas — bukan diam-diam salah.
 - Belum ada: zakat/waris on-chain (masih di model `vault.ones` dan
-  referensi Solidity), pelepasan karantina oleh amil, ERC-20, string/
+  jembatan/referensi Solidity; kadar/nisabnya dari hadits dan
+  cakupannya sederhana — bukan fatwa, lihat `docs/hadits.md`),
+  pelepasan karantina oleh amil, ERC-20, string/
   bytes dinamis, loop, dan pemanggilan antar-kontrak selain `kirim`.
 - Compiler berjalan di atas runtime bootstrap THE ONES dan lambat
   (~13 detik untuk vault-mini, hampir semuanya Keccak dalam bahasa
@@ -87,6 +90,7 @@ rantai publik tidak disentuh):
 - **Belum diaudit, tidak di-deploy ke rantai mana pun, jangan dipakai
   untuk dana sungguhan.** Bukti di sini anvil lokal saja.
 
-`AmanahVault.sol` tetap disimpan sebagai referensi pembanding aturan
-yang sama dalam bahasa jembatan; jalur utama sekarang
-`.ones` → bytecode.
+`AmanahVault.sol` tetap disimpan hanya sebagai jembatan/referensi
+pembanding aturan yang sama dalam bahasa jembatan — bukan jalur
+utama, bukan produk, belum diaudit, tidak di-deploy, dan bukan untuk
+dana nyata; jalur utama sekarang `.ones` → bytecode.

@@ -1,8 +1,16 @@
 bismillah
 niat: "compiler THE ONES: subset .ones menjadi bytecode .tbc untuk VM"
 
-tafsir: Subset yang dikompilasi: bismillah, niat, surah, ayat utama, tafsir: amanah/variabel, jika/selain, ulangi kali/selama, berhenti, tafsir: ucap, hisab.catat, ekspresi hitung/banding/logika, teks(), tafsir: haram(), taubat(), tabayyun(). Hasil dicetak ke stdout;
-tafsir: arahkan ke berkas .tbc lalu jalankan dengan sistem/vm.ones.
+tafsir: Subset yang dikompilasi: bismillah, niat, surah, ayat
+tafsir: utama, amanah/variabel, jika/selain, ulangi kali/selama,
+tafsir: berhenti, ucap, hisab.catat, ekspresi hitung/banding/
+tafsir: logika, teks(), haram(), taubat(), tabayyun(). Hasil
+tafsir: dicetak ke stdout; arahkan ke berkas .tbc lalu jalankan
+tafsir: dengan sistem/vm.ones. Compiler ini sengaja tidak
+tafsir: mencatat hisab.catat sendiri: stdout-nya adalah bytecode
+tafsir: murni, dan bagian HISAB di stdout akan merusak .tbc.
+tafsir: Disiplinnya tetap bismillah + niat di kepala program,
+tafsir: dan program hasil kompilasi wajib membawa NIAT + HISAB.
 surah Compiler:
     ayat pancar(state, baris):
         state["keluar"] = tambah(state["keluar"], baris)

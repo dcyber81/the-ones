@@ -26,7 +26,11 @@ surah Muamalah:
 
     ayat akad_jelas(akad):
         tafsir: Pemeriksaan kelengkapan sederhana, bukan penilaian
-        tafsir: sah/batal secara fikih.
+        tafsir: sah/batal secara fikih. Barang dan harga yang jelas
+        tafsir: menjauhi gharar (ketidakjelasan akad; larangan jual
+        tafsir: beli gharar dalam hadits riwayat Muslim), dan
+        tafsir: keuntungan pasti tanpa risiko/kerja bisa menjurus
+        tafsir: riba — keduanya tidak diframing positif di sini.
         jika akad["penjual"] == "" atau akad["pembeli"] == "" maka:
             kembali salah
         jika akad["barang"] == "" atau akad["harga"] <= 0 maka:
@@ -84,7 +88,10 @@ surah Muamalah:
     ayat bagi_hasil(keuntungan, nisbah_pemilik_modal):
         tafsir: Pembagian keuntungan menurut nisbah yang disepakati,
         tafsir: dengan pecahan eksak. Nisbah contoh: pecahan(3, 5).
-        tafsir: Kerugian dan syarat akad tidak dimodelkan di sini.
+        tafsir: Kerugian dan syarat akad tidak dimodelkan di sini;
+        tafsir: pada mudharabah kerugian modal pada dasarnya
+        tafsir: ditanggung pemilik modal kecuali kelalaian
+        tafsir: pengelola — rincian akad tanyakan kepada ulama.
         bagian_modal = keuntungan * nisbah_pemilik_modal
         kembali {
             "pemilik_modal": bagian_modal,

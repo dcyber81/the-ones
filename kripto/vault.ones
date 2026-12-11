@@ -2,8 +2,10 @@ bismillah
 niat: "vault amanah kripto: titipan dijaga, dana asing dikarantina sampai tabayyun, zakat dan waris eksak, semua tercatat hisab"
 
 tafsir: Model kerja vault amanah multi-pengguna dalam THE ONES.
-tafsir: Ini simulasi/model, bukan kontrak ter-deploy dan bukan
-tafsir: dana sungguhan. Aturan yang ditegakkan mesin:
+tafsir: Ini simulasi/model referensi belajar, bukan kontrak
+tafsir: ter-deploy, bukan dana sungguhan, dan bukan fatwa.
+tafsir: Desainnya tanpa riba, gharar, judi/maysir, atau yield
+tafsir: janji. Aturan yang ditegakkan mesin:
 tafsir: - niat transaksi dinyatakan dan ringkasannya ditampilkan
 tafsir:   sebelum eksekusi (tabayyun: yang tampil = yang jalan)
 tafsir: - setoran dari sumber tak dikenal berstatus haram dan
@@ -11,8 +13,16 @@ tafsir:   masuk karantina terpisah; tidak bisa diucapkan,
 tafsir:   ditarik, atau dicampur ke saldo bersih sebelum
 tafsir:   tabayyun + taubat
 tafsir: - penarikan hanya oleh pemilik amanah itu sendiri
-tafsir: - zakat mal 1/40 pecahan eksak bila nisab + haul
-tafsir: - waris An-Nisa pecahan eksak dari pustaka waris
+tafsir: - zakat mal 1/40 pecahan eksak bila nisab 85 gram emas
+tafsir:   + haul; model ini TIDAK melacak tanggal haul — skenario
+tafsir:   di bawah mengasumsikan haul sudah tercapai, jadi kata
+tafsir:   "haul tercapai" adalah asumsi skenario, bukan hasil
+tafsir:   pemeriksaan mesin. Dana amil bukan hak pribadi amil:
+tafsir:   amil satu dari asnaf penerima zakat (QS. At-Taubah 9:60)
+tafsir: - waris An-Nisa 4:11-12 pecahan eksak dari pustaka waris,
+tafsir:   skenario istri+ibu+1 anak laki-laki (istri 1/8, ibu
+tafsir:   1/6, anak sisa; tanpa anak istri 1/4), utang/wasiat
+tafsir:   dianggap sudah selesai lebih dulu
 tafsir: - setiap perubahan keadaan masuk buku besar + hisab
 surah VaultAmanah:
     impor "../pustaka/zakat.ones"

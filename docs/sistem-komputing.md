@@ -3,11 +3,13 @@
 **Penggagas:** Miftahul Amin (Miftah), 11 Desember 2026.
 
 THE ONES tidak berhenti sebagai bahasa pemrograman. Prinsip yang sama —
-yang standarnya adalah Al-Qur'an yang sempurna, tanpa celah dalam segala
-aspek — bisa diterapkan ke lapisan di bawah bahasa: **sistem komputing
-itu sendiri**, dari kernel sampai jaringan. Dokumen ini memetakan prinsip
-ke lapisan sistem, dan folder `sistem/` membuktikan sebagian petanya
-dengan prototipe yang benar-benar berjalan.
+yang standarnya adalah Al-Qur'an yang diyakini sempurna, tanpa celah
+dalam segala aspek — bisa diterapkan sebagai analogi desain ke lapisan
+di bawah bahasa: **sistem komputing itu sendiri**, dari kernel sampai
+jaringan. Pemetaan ini rancangan manusia, bukan tafsir dan bukan fatwa
+atas suatu sistem. Dokumen ini memetakan prinsip ke lapisan sistem,
+dan folder `sistem/` membuktikan sebagian petanya dengan prototipe
+yang benar-benar berjalan.
 
 ## Peta prinsip → lapisan sistem
 

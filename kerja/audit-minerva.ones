@@ -4,6 +4,8 @@ niat: "audit bug bounty yang halal: tabayyun dulu, amanah dijaga, hisab tercatat
 tafsir: Alur kerja audit kami, ditulis sebagai program THE ONES.
 tafsir: Setiap temuan dari luar berstatus haram sampai diverifikasi
 tafsir: (tabayyun) dan dibersihkan (taubat) sebelum dilaporkan.
+tafsir: "Laa tufsidu fil ardh" — jangan membuat kerusakan di bumi
+tafsir: (Al-Baqarah: 11; Al-A'raf: 56).
 surah AuditMinerva:
     ayat utama:
         amanah target = "Minerva (MRV) — direct bug bounty"

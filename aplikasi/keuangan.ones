@@ -5,6 +5,9 @@ tafsir: Membaca aplikasi/data-keuangan.txt (haram sampai tabayyun
 tafsir: + taubat), menghitung pemasukan/pengeluaran/saldo, memeriksa
 tafsir: zakat mal dengan pecahan eksak 1/40 dari pustaka zakat, dan
 tafsir: menjaga target tabungan anak sebagai amanah.
+tafsir: Pemeriksaan zakat di sini perkiraan, bukan fatwa:
+tafsir: program tidak tahu haul dan rincian jenis harta;
+tafsir: sumber kadar/nisab ada di pustaka/zakat.ones.
 surah Keuangan:
     impor "../pustaka/zakat.ones"
 

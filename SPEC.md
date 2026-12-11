@@ -31,7 +31,11 @@ muamalah, akhlak, keluarga/waris, keadilan/kepemimpinan, kisah para
 nabi, alam/ilmu, dan akhirat/hisab — dalam `docs/sari-alquran.md`,
 lengkap dengan rujukan surah:ayat, wujudnya sebagai fitur/pustaka/
 contoh, dan statusnya. Pemetaan itu sari prinsip masyhur untuk
-memandu desain bahasa, bukan pengganti tafsir atau fatwa.
+memandu desain bahasa, bukan pengganti tafsir atau fatwa. Fungsi
+hadits dalam desain ini — Al-Qur'an sebagai spesifikasi, hadits
+sebagai implementasi contoh resmi (Al-Hasyr: 7), sanad sebagai
+tabayyun sumber, dan analogi derajat hadits ke status halal/haram —
+dijelaskan di `docs/hadits.md`.
 
 ## 2. Struktur program
 
@@ -73,8 +77,9 @@ Komentar dokumentasi diawali `tafsir:`.
 Pembagian bilangan bulat/pecahan selalu eksak: `1/8` adalah pecahan
 1/8 (bukan 0.125), `1/3 + 1/6` tepat `1/2`. Bentuk desimal hanya
 muncul bila salah satu operand desimal, atau diminta sadar dengan
-`desimal(x)`. Inilah fondasi hitungan waris/zakat yang tidak pernah
-kehilangan nilai karena pembulatan.
+`desimal(x)`. Inilah fondasi hitungan waris/zakat di dalam model:
+tidak ada nilai yang hilang karena pembulatan internal (pembayaran
+nyata tetap bisa memerlukan pembulatan mata uang di luar model).
 
 Kamus: kunci teks/angka, nilai apa saja. `kamus["kunci"]` membaca,
 `kamus["kunci"] = nilai` menulis/menambah, `kunci(kamus)` daftar
@@ -281,7 +286,7 @@ Lihat folder `examples/`:
   dan disaksikan, timbangan adil, bagi hasil eksak.
 - `ibadah.ones` — shalat/rakaat, qada dan fidyah puasa, kafarat,
   checklist manasik haji.
-- `manajemen-yusuf.ones` — pola Yusuf: 47-49, simpan masa lapang
+- `manajemen-yusuf.ones` — pola surah Yusuf: 47-49, simpan masa lapang
   untuk masa sulit dengan benih amanah terjaga.
 - `../kerja/audit-minerva.ones` — alur kerja audit sungguhan.
 
@@ -292,9 +297,21 @@ Modul `.ones` di `pustaka/`, dipakai dengan `impor`:
 - `matematika.ones` — `faktorial`, `prima`, `fpb`, `kpk`, `pangkat`, `mutlak`.
 - `teks.ones` — `balik_teks`, `kapital_awal`, `hitung_kata`,
   `ulangi_teks`, `judul`.
-- `zakat.ones` — `nisab_mal`, `zakat_mal` (1/40 di atas nisab 85 gram
-  emas), `zakat_pertanian` (1/10 atau 1/20, nisab 653 kg),
-  `zakat_fitrah`. Pecahan eksak.
+- `zakat.ones` — `nisab_mal`, `zakat_mal`, `zakat_pertanian`,
+  `zakat_fitrah`. Pecahan eksak. Angka-angkanya dari hadits, bukan
+  teks Al-Qur'an: zakat mal 1/40 (rubu' al-'usyur; surat Abu Bakar
+  kepada Anas, riwayat Bukhari, Kitab Zakat) di atas nisab 20 dinar
+  emas (riwayat Abu Dawud dan Tirmidzi dari Ali bin Abi Thalib) yang
+  dikonversi masyhur menjadi 85 gram emas — "85 gram" adalah hasil
+  konversi 20 dinar, bukan bunyi teks hadits. Pertanian 1/10 untuk
+  yang diairi hujan/sungai dan 1/20 untuk yang diairi dengan usaha
+  (riwayat Bukhari dari Ibnu Umar), nisab 5 wasaq (riwayat
+  Bukhari-Muslim dari Abu Sa'id al-Khudri) yang dalam model
+  dikonversi ±653 kg — konversi wasaq ke kilogram bergantung jenis
+  hasil dan takaran setempat. Fitrah 1 sha' per jiwa (riwayat
+  Bukhari-Muslim dari Ibnu Umar), dalam model dikonversi 5/2 kg.
+  Haul, jenis harta, dan rincian mazhab di luar model sederhana ini;
+  alat belajar, bukan fatwa.
 - `waris.ones` — `hitung_waris(harta, ada_istri, ada_suami, ada_ibu,
   ada_ayah, anak_laki, anak_perempuan)` → kamus bagian. Cakupan
   sederhana An-Nisa 4:11-12; belum 'aul/radd/saudara. Alat belajar,
@@ -303,10 +320,27 @@ Modul `.ones` di `pustaka/`, dipakai dengan `impor`:
   An-Nisa: 29), `tambahan_pinjaman`/`indikasi_riba_pinjaman`
   (Al-Baqarah: 275), `catat_utang`/`tambah_saksi`/`bayar_utang`
   (Al-Baqarah: 282), `timbangan_adil` (Al-Mutaffifin: 1-3),
-  `bagi_hasil` pecahan eksak. Alat catat/periksa belajar, bukan fatwa.
-- `ibadah.ones` — `nama_shalat`/`rakaat_shalat`/`total_rakaat_fardhu`
-  (An-Nisa: 103), `qada_puasa`/`fidyah_puasa` (Al-Baqarah: 183-185),
-  `kafarat_sumpah_makan`/`kafarat_sumpah_puasa` (Al-Ma'idah: 89),
+  `bagi_hasil` pecahan eksak. `indikasi_riba_pinjaman` hanya
+  menandai tambahan yang disyaratkan atas pinjaman untuk diperiksa
+  (prinsip larangan riba Al-Baqarah: 275) — bukan vonis riba atas
+  suatu akad nyata, yang bergantung pada bentuk akadnya. Alat
+  catat/periksa belajar, bukan fatwa.
+- `ibadah.ones` — `nama_shalat`/`rakaat_shalat`/`total_rakaat_fardhu`:
+  kewajiban shalat pada waktunya dari Al-Qur'an (An-Nisa: 103),
+  jumlah rakaat fardhu (Subuh 2, Dzuhur 4, Ashar 4, Maghrib 3,
+  Isya 4) dari sunnah/hadits (antara lain riwayat Bukhari-Muslim
+  dari Aisyah tentang penetapan rakaat, dan perintah "shalatlah
+  sebagaimana kalian melihatku shalat", riwayat Bukhari dari Malik
+  bin al-Huwairits). `qada_puasa`/`fidyah_puasa`
+  (Al-Baqarah: 183-185; fidyah memberi makan miskin disebut pada
+  ayat 184, kadar dan siapa yang wajib membayarnya rincian fiqh
+  yang berbeda antarpendapat — karena itu biaya parameter terbuka).
+  `kafarat_sumpah_makan`/`kafarat_sumpah_puasa` (Al-Ma'idah: 89:
+  memberi makan sepuluh miskin, memberi pakaian, atau memerdekakan
+  budak; bila tidak mampu, puasa tiga hari).
   `urutan_kafarat_zhihar`/`kafarat_zhihar_makan`
-  (Al-Mujadilah: 3-4), `manasik_haji` checklist garis besar
-  (Ali Imran: 97). Parameter biaya terbuka; bukan fatwa.
+  (Al-Mujadilah: 3-4, berurutan: memerdekakan budak, lalu puasa dua
+  bulan berturut-turut bila tidak mampu, lalu memberi makan enam
+  puluh miskin bila tidak mampu), `manasik_haji` checklist garis
+  besar (kewajiban haji bagi yang mampu, Ali Imran: 97; urutan
+  manasik rinci dari sunnah). Parameter biaya terbuka; bukan fatwa.

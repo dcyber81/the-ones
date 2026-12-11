@@ -64,7 +64,10 @@ surah Sapa:
         hisab.catat("sapa selesai")
 ```
 
-Pembagian waris dengan pecahan An-Nisa (`examples/waris.ones`):
+Pembagian waris dengan pecahan An-Nisa: 11-12 (`examples/waris.ones`;
+contoh kasus istri + ibu + satu anak laki-laki, ada anak sehingga istri
+1/8 dan ibu 1/6, sisa untuk anak laki-laki — bukan pola untuk semua
+keluarga, dan alat belajar ini bukan fatwa faraidh):
 
 ```
 Harta waris: Rp120000000
@@ -107,8 +110,10 @@ docs/keamanan-kontrak.md  desain halal/haram untuk keamanan smart contract
 docs/self-hosting.md  bootstrap dengan jujur + peta jalan kemandirian
 docs/bukti.md       yang terbukti + cara membuktikannya (bash bukti.sh)
 docs/sari-alquran.md  peta sari Al-Qur'an per ranah → fitur/pustaka/contoh
+docs/hadits.md      fungsi hadits: implementasi contoh resmi + sanad/tabayyun
 kripto/             vault amanah kripto: model .ones, compiler EVM langsung
-                    (tanpa Solidity) + referensi Solidity pembanding
+                    (tanpa Solidity); AmanahVault.sol hanya jembatan/referensi
+                    pembanding, bukan jalur utama dan bukan untuk dana nyata
 docs/kripto.md      prinsip THE ONES di sistem kripto
 docs/kripto-evm.md  THE ONES -> bytecode EVM langsung, tanpa jembatan Solidity
 bukti.sh            bukti yang bisa dijalankan: invarian + self-host berlapis dua
@@ -134,17 +139,22 @@ bash bukti.sh   # bukti: 1.740 kasus invarian + THE ONES di atas THE ONES
 3. **AMANAH** (An-Nisa: 58) — titipan tidak diubah, data haram tidak masuk titipan halal.
 4. **IHSAN** (Al-Baqarah: 195) — kerjakan sebaik-baiknya, sampai ke sel-selnya.
 5. **ADIL** (Ar-Rahman: 7-9) — timbangan lurus; yang bersih dikatakan bersih.
-6. **SABAR + ISTIQAMAH** (Al-Baqarah: 153) — konsisten, tetap jalan.
+6. **SABAR** (Al-Baqarah: 153) — sabar dan shalat sebagai penolong;
+   istiqamah (konsisten, tetap jalan) adalah penerapan desainnya.
 7. **SYURA** (Asy-Syura: 38) — keputusan besar dimusyawarahkan.
 8. **HISAB** (Al-Isra: 14) — semua tercatat, bisa diaudit ulang.
-9. **LARANGAN MERUSAK** (Al-Baqarah: 11) — tidak mengambil yang bukan hak.
+9. **LARANGAN MERUSAK** (Al-Baqarah: 11) — jangan membuat kerusakan
+   di bumi; dalam desain: tidak merusak dan tidak mengambil hak orang.
 10. **TAWAKKAL** (Ali Imran: 159) — setelah ikhtiar maksimal, serahkan.
 
 Peta lengkapnya per ranah — akidah, ibadah, muamalah, akhlak,
 keluarga/waris, keadilan/kepemimpinan, kisah para nabi, alam/ilmu,
 akhirat/hisab — ada di [docs/sari-alquran.md](docs/sari-alquran.md).
 Itu sari prinsip masyhur untuk memandu desain bahasa, bukan pengganti
-tafsir atau fatwa.
+tafsir atau fatwa. Rincian ibadah yang tidak disebut Al-Qur'an (mis.
+jumlah rakaat, nisab zakat) bersumber dari hadits — lihat
+[docs/hadits.md](docs/hadits.md); angka-angkanya model belajar dengan
+sumber kitab/perawi masyhur, bukan fatwa.
 
 ## Roadmap
 
@@ -161,7 +171,8 @@ tafsir atau fatwa.
 - [ ] Compiler THE ONES → bytecode + VM kecil, ditulis dalam THE ONES
 - [ ] Compiler THE ONES → kode mesin; `theones.py` pensiun jadi arsip bootstrap
 - [ ] Pustaka lanjutan: `kalender hijriah`, waris lengkap ('aul/radd/saudara)
-- [ ] Transpiler subset kontrak → Solidity (lihat docs/keamanan-kontrak.md)
+- [ ] Transpiler subset kontrak → Solidity sebagai jembatan/referensi saja
+      (jalur utama tetap .ones → bytecode; lihat docs/keamanan-kontrak.md)
 
 ---
 

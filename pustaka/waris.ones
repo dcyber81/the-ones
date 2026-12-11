@@ -5,10 +5,21 @@ tafsir: Pakai dengan: impor "../pustaka/waris.ones"
 tafsir: Bagian-bagian pokok An-Nisa 4:11-12 dihitung dengan pecahan
 tafsir: eksak, hasilnya kamus nama -> jumlah.
 tafsir: Cakupan sederhana: istri/suami, ibu, ayah, anak laki-laki,
-tafsir: anak perempuan. Belum menangani 'aul, radd, kakek/nenek,
-tafsir: saudara, dan wasiat/utang. Sisa yang tidak terbagi
-tafsir: dilaporkan sebagai kunci "sisa". Ini alat belajar dan
-tafsir: perkiraan, bukan fatwa — untuk perkara sungguhan
+tafsir: anak perempuan. Harta yang dimasukkan harus harta bersih
+tafsir: sesudah utang dan wasiat (An-Nisa: 11-12; wasiat paling
+tafsir: banyak sepertiga — hadits muttafaq 'alaih dari Sa'ad).
+tafsir: ada_istri dan ada_suami tidak boleh keduanya benar.
+tafsir: Bagian istri adalah bagian bersama para istri bila lebih
+tafsir: dari satu.
+tafsir: hitung_waris: cakupan awal di atas saja — belum menangani
+tafsir: radd/'aul secara penuh, kakek/nenek, dan saudara; sisa
+tafsir: yang tidak terbagi (atau negatif tanda 'aul) dilaporkan
+tafsir: sebagai kunci "sisa".
+tafsir: hitung_waris_lengkap: cakupan lebih luas — 'aul, radd,
+tafsir: saudara kandung/seayah/seibu, kakek, nenek (rincian dan
+tafsir: penyederhanaannya di tafsir ayat itu). Keduanya tidak
+tafsir: menangani wasiat/utang itu sendiri. Ini alat belajar
+tafsir: dan perkiraan, bukan fatwa — untuk perkara sungguhan
 tafsir: konsultasikan kepada ulama/ahli faraidh.
 surah Waris:
     ayat hitung_waris(harta, ada_istri, ada_suami, ada_ibu, ada_ayah, anak_laki, anak_perempuan):
@@ -17,6 +28,7 @@ surah Waris:
         terpakai = 0
 
         jika ada_istri maka:
+            tafsir: Istri 1/4, atau 1/8 bila ada anak (An-Nisa: 12).
             bagian = pecahan(1, 4)
             jika ada_anak maka:
                 bagian = pecahan(1, 8)
@@ -24,6 +36,7 @@ surah Waris:
             terpakai = terpakai + bagian
 
         jika ada_suami maka:
+            tafsir: Suami 1/2, atau 1/4 bila ada anak (An-Nisa: 12).
             bagian = pecahan(1, 2)
             jika ada_anak maka:
                 bagian = pecahan(1, 4)
@@ -31,9 +44,19 @@ surah Waris:
             terpakai = terpakai + bagian
 
         jika ada_ibu maka:
+            tafsir: Ibu 1/3, atau 1/6 bila ada anak (An-Nisa: 11).
             bagian = pecahan(1, 3)
             jika ada_anak maka:
                 bagian = pecahan(1, 6)
+            selain jika ada_ayah dan (ada_istri atau ada_suami) maka:
+                tafsir: Kasus 'umariyyatain (pasangan + ibu + ayah,
+                tafsir: tanpa anak): jumhur ulama mengikuti
+                tafsir: ketetapan Umar bin Khattab radhiyallahu
+                tafsir: 'anhu — ibu 1/3 dari SISA sesudah pasangan,
+                tafsir: bukan 1/3 harta. Sebagian ulama (mis. Ibnu
+                tafsir: Abbas radhiyallahu 'anhuma) tetap 1/3 harta;
+                tafsir: ikhtilaf ini dicatat apa adanya, bukan fatwa.
+                bagian = (1 - terpakai) / 3
             hasil["ibu"] = harta * bagian
             terpakai = terpakai + bagian
 
@@ -44,7 +67,7 @@ surah Waris:
             terpakai = terpakai + pecahan(1, 6)
 
         jika anak_laki == 0 dan anak_perempuan > 0 maka:
-            tafsir: Anak perempuan tanpa anak laki-laki:
+            tafsir: Anak perempuan tanpa anak laki-laki (An-Nisa: 11):
             tafsir: satu orang 1/2, dua atau lebih berbagi 2/3.
             bagian = pecahan(2, 3)
             jika anak_perempuan == 1 maka:
@@ -55,8 +78,21 @@ surah Waris:
 
         sisa = 1 - terpakai
 
-        jika anak_laki > 0 maka:
-            tafsir: Sisa untuk anak-anak, laki-laki : perempuan = 2 : 1.
+        jika anak_laki > 0 dan sisa < 0 maka:
+            tafsir: Kasus 'aul: bagian tetap sudah melebihi harta,
+            tafsir: ashabah tidak mendapat apa-apa dan bagian tetap
+            tafsir: harus dikurangi proporsional oleh ahli faraidh.
+            tafsir: Di sini dilaporkan jujur sebagai sisa negatif,
+            tafsir: bukan dibagikan negatif diam-diam.
+            hasil["anak_laki"] = 0
+            hasil["setiap_anak_laki"] = 0
+            jika anak_perempuan > 0 maka:
+                hasil["anak_perempuan"] = 0
+                hasil["setiap_anak_perempuan"] = 0
+
+        jika anak_laki > 0 dan sisa > 0 maka:
+            tafsir: Sisa untuk anak-anak sebagai ashabah,
+            tafsir: laki-laki : perempuan = 2 : 1 (An-Nisa: 11).
             satuan = sisa / (2 * anak_laki + anak_perempuan)
             hasil["anak_laki"] = harta * satuan * 2 * anak_laki
             hasil["setiap_anak_laki"] = harta * satuan * 2
@@ -74,5 +110,9 @@ surah Waris:
                     hasil["ayah"] = harta * sisa
             selain:
                 hasil["sisa"] = harta * sisa
+        selain jika sisa < 0 maka:
+            tafsir: Sisa negatif = tanda kasus 'aul (lihat di atas):
+            tafsir: total bagian tetap melebihi harta sebesar ini.
+            hasil["sisa"] = harta * sisa
 
         kembali hasil

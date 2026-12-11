@@ -6,7 +6,11 @@ tafsir: Program .tbc wajib dibuka BISMILLAH dan NIAT (manifest proses);
 tafsir: tanpa niat, mesin menolak berjalan. Nilai di tumpukan membawa
 tafsir: status haram; UCAP dan HISAB menolak nilai haram sampai TAUBAT.
 tafsir: STORE menghormati AMANAH: titipan tidak bisa ditimpa.
-tafsir: Batas langkah = laa tufsidu: program berputar selamanya dihentikan.
+tafsir: Batas langkah = laa tufsidu (QS. Al-A'raf 7:56: jangan
+tafsir: membuat kerusakan di bumi setelah diperbaiki — di sini
+tafsir: dianalogikan ke sumber daya mesin): program berputar
+tafsir: selamanya dihentikan. Tabayyun header merujuk QS.
+tafsir: Al-Hujurat 49:6 (periksa kabar sebelum bertindak).
 surah MesinVirtual:
     ayat dorong(mesin, nilai, haram):
         mesin["tumpukan"] = tambah(mesin["tumpukan"], [nilai, haram])

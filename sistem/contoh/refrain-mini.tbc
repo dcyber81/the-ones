@@ -1,5 +1,6 @@
 BISMILLAH
 NIAT refrain Ar-Rahman mini di mesin virtual
+# Refrain QS. Ar-Rahman (55); contoh VM mencetaknya 5 kali.
 PUSH 0
 STORE nikmat
 PUSH 0

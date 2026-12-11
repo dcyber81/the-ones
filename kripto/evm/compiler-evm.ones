@@ -10,6 +10,12 @@ tafsir: penjaga jika/gagal, kirim ETH, dan hisab sebagai event log.
 tafsir: Selector dan topic event dihitung dengan Keccak-256 yang
 tafsir: diimplementasikan di sini juga, dalam THE ONES.
 tafsir: Pakai: theones kripto/evm/compiler-evm.ones kripto/vault-mini.ones
+tafsir: Compiler ini sengaja tidak mencatat hisab.catat sendiri:
+tafsir: stdout-nya bytecode hex murni untuk ditangkap mesin, dan
+tafsir: bagian HISAB akan merusaknya. Disiplin bismillah + niat
+tafsir: tetap di kepala program; hisab program kontraknya adalah
+tafsir: event log. Bytecode keluaran adalah referensi belajar,
+tafsir: bukan fatwa dan bukan untuk dana sungguhan.
 surah CompilerEVM:
     # ---------- pembantu teks ----------
     ayat mulai_dengan(s, awalan):

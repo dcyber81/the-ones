@@ -4,6 +4,9 @@ niat: "menghitung zakat dengan pustaka zakat dan pecahan eksak"
 tafsir: Harta Rp100.000.000, harga emas Rp1.000.000/gram.
 tafsir: Nisab = 85 gram emas = Rp85.000.000, harta melewatinya,
 tafsir: zakat mal = 1/40 harta, persis tanpa pembulatan.
+tafsir: Sumber kadar/nisab dan catatan ikhtilaf (fitrah 1 sha',
+tafsir: pertanian 5 wasaq) ada di pustaka/zakat.ones.
+tafsir: Ini contoh hitung, bukan fatwa.
 surah ZakatSaya:
     impor "../pustaka/zakat.ones"
 
@@ -16,6 +19,8 @@ surah ZakatSaya:
              + teks(zakat_pertanian(1000, salah)) + " kg")
         ucap("Zakat pertanian 1000 kg diairi sendiri: "
              + teks(zakat_pertanian(1000, benar)) + " kg")
-        ucap("Zakat fitrah 4 jiwa: Rp"
+        ucap("Zakat fitrah 4 jiwa: " + teks(zakat_fitrah_kg(4))
+             + " kg makanan pokok (1 sha' per jiwa)")
+        ucap("Nilai uangnya pada harga contoh: Rp"
              + teks(zakat_fitrah(4, 15000)))
         hisab.catat("zakat dihitung dengan pecahan eksak")

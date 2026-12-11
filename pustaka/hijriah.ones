@@ -1,0 +1,128 @@
+bismillah
+niat: "pustaka hijriah THE ONES: kalender hijriah tabular (hisab urfi)"
+
+tafsir: Pakai dengan: impor "../pustaka/hijriah.ones"
+tafsir: (jalur relatif terhadap program yang mengimpor).
+tafsir:
+tafsir: Kalender tabular/aritmetik (hisab urfi): bulan bergantian
+tafsir: 30/29 hari, Dzulhijjah 30 hari pada tahun kabisat, dan
+tafsir: 11 tahun kabisat dalam siklus 30 tahun (tahun ke-2, 5, 7,
+tafsir: 10, 13, 16, 18, 21, 24, 26, 29 dari siklus), sehingga
+tafsir: satu siklus tepat 10631 hari. Jangkar (epoch) sipil:
+tafsir: 1 Muharram 1 H = hari Julian (JDN) 1948440, yaitu
+tafsir: 16 Juli 622 M kalender Julian / 19 Juli 622 M kalender
+tafsir: Gregorian proleptik. Konversi masehi di sini Gregorian
+tafsir: proleptik.
+tafsir:
+tafsir: PENTING: hasil tabular dapat berbeda 1-2 hari dari
+tafsir: rukyat/hisab resmi (mis. Umm al-Qura atau keputusan
+tafsir: pemerintah/ormas). Contoh: tabular sipil memberi
+tafsir: 1 Muharram 1447 H = 27 Juni 2025, sedangkan kalender
+tafsir: resmi yang lazim dipakai memberi 26 Juni 2025. Karena
+tafsir: itu pustaka ini untuk belajar dan perkiraan saja —
+tafsir: BUKAN penentu resmi awal Ramadan, Idulfitri, atau
+tafsir: Iduladha; ikuti pengumuman otoritas setempat.
+surah Hijriah:
+    ayat nama_bulan_hijriah(bulan):
+        tafsir: Nama bulan hijriah 1-12; di luar itu teks penanda.
+        nama = ["Muharram", "Safar", "Rabiulawal", "Rabiulakhir",
+                "Jumadilawal", "Jumadilakhir", "Rajab", "Syaban",
+                "Ramadan", "Syawal", "Dzulkaidah", "Dzulhijjah"]
+        jika bulan < 1 atau bulan > 12 maka:
+            kembali "bulan tidak dikenal"
+        kembali nama[bulan - 1]
+
+    ayat apakah_kabisat_hijriah(tahun):
+        tafsir: Benar bila tahun hijriah ini kabisat (355 hari)
+        tafsir: menurut siklus tabular 30 tahun: sisa dari
+        tafsir: (11*tahun + 14) dibagi 30 kurang dari 11.
+        kembali (11 * tahun + 14) % 30 < 11
+
+    ayat hari_dalam_tahun_hijriah(tahun):
+        jika apakah_kabisat_hijriah(tahun) maka:
+            kembali 355
+        kembali 354
+
+    ayat hari_dalam_bulan_hijriah(tahun, bulan):
+        tafsir: Bulan ganjil 30 hari, bulan genap 29 hari,
+        tafsir: kecuali Dzulhijjah (bulan 12) menjadi 30 hari
+        tafsir: pada tahun kabisat.
+        jika bulan == 12 dan apakah_kabisat_hijriah(tahun) maka:
+            kembali 30
+        jika bulan % 2 == 1 maka:
+            kembali 30
+        kembali 29
+
+    ayat jdn_masehi(tahun, bulan, tanggal):
+        tafsir: Nomor hari Julian (JDN) dari tanggal Gregorian
+        tafsir: proleptik (algoritma Fliegel-Van Flandern).
+        a = (14 - bulan) // 12
+        y = tahun + 4800 - a
+        m = bulan + 12 * a - 3
+        kembali tanggal + (153 * m + 2) // 5 + 365 * y + y // 4 - y // 100 + y // 400 - 32045
+
+    ayat masehi_dari_jdn(jdn):
+        tafsir: Kebalikan jdn_masehi, hasil kamus tahun/bulan/tanggal.
+        l = jdn + 68569
+        n = (4 * l) // 146097
+        l = l - (146097 * n + 3) // 4
+        i = (4000 * (l + 1)) // 1461001
+        l = l - (1461 * i) // 4 + 31
+        k = (80 * l) // 2447
+        tanggal = l - (2447 * k) // 80
+        l = k // 11
+        bulan = k + 2 - 12 * l
+        tahun = 100 * (n - 49) + i + l
+        kembali {"tahun": tahun, "bulan": bulan, "tanggal": tanggal}
+
+    ayat jdn_hijriah(tahun, bulan, tanggal):
+        tafsir: JDN dari tanggal hijriah tabular. Hari sebelum
+        tafsir: bulan ini: 30*(bulan-1) - (bulan-1)//2, karena
+        tafsir: bulan bergantian 30/29. Hari kabisat sebelum
+        tafsir: tahun ini: (11*tahun + 3) // 30. Konstanta
+        tafsir: 1948439 membuat 1/1/1 H tepat JDN 1948440.
+        kembali tanggal + 30 * (bulan - 1) - (bulan - 1) // 2 + (tahun - 1) * 354 + (11 * tahun + 3) // 30 + 1948439
+
+    ayat hijriah_dari_jdn(jdn):
+        tafsir: Kebalikan jdn_hijriah, hasil kamus
+        tafsir: tahun/bulan/tanggal/nama_bulan. Tahun ditaksir
+        tafsir: dari siklus 10631 hari lalu digeser seperlunya,
+        tafsir: jadi tidak bergantung pada taksiran yang persis.
+        tahun = (30 * (jdn - 1948440)) // 10631 + 1
+        ulangi selama jdn >= jdn_hijriah(tahun + 1, 1, 1):
+            tahun = tahun + 1
+        ulangi selama jdn < jdn_hijriah(tahun, 1, 1):
+            tahun = tahun - 1
+        sisa = jdn - jdn_hijriah(tahun, 1, 1)
+        bulan = 1
+        ulangi selama sisa >= hari_dalam_bulan_hijriah(tahun, bulan):
+            sisa = sisa - hari_dalam_bulan_hijriah(tahun, bulan)
+            bulan = bulan + 1
+        kembali {"tahun": tahun, "bulan": bulan,
+                 "tanggal": sisa + 1,
+                 "nama_bulan": nama_bulan_hijriah(bulan)}
+
+    ayat masehi_ke_hijriah(tahun, bulan, tanggal):
+        tafsir: Tanggal masehi (Gregorian) -> kamus hijriah
+        tafsir: tabular: tahun, bulan, tanggal, nama_bulan.
+        kembali hijriah_dari_jdn(jdn_masehi(tahun, bulan, tanggal))
+
+    ayat hijriah_ke_masehi(tahun, bulan, tanggal):
+        tafsir: Tanggal hijriah tabular -> kamus masehi
+        tafsir: (Gregorian): tahun, bulan, tanggal.
+        kembali masehi_dari_jdn(jdn_hijriah(tahun, bulan, tanggal))
+
+    ayat apakah_bulan_ramadan(bulan_hijriah):
+        kembali bulan_hijriah == 9
+
+    ayat apakah_ramadan(tahun, bulan, tanggal):
+        tafsir: Benar bila tanggal MASEHI ini jatuh pada bulan
+        tafsir: Ramadan menurut kalender tabular (lihat
+        tafsir: peringatan rukyat di kepala berkas).
+        h = masehi_ke_hijriah(tahun, bulan, tanggal)
+        kembali apakah_bulan_ramadan(h["bulan"])
+
+    ayat format_hijriah(tahun, bulan, tanggal):
+        tafsir: Mis. format_hijriah(1447, 9, 1) menghasilkan
+        tafsir: "1 Ramadan 1447 H".
+        kembali teks(tanggal) + " " + nama_bulan_hijriah(bulan) + " " + teks(tahun) + " H"

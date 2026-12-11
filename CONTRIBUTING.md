@@ -40,3 +40,9 @@ Jaga tetap begitu kecuali ada alasan sangat kuat.
 - Tes harus lolos: `python3 tests/run_tests.py`.
 - Kata kunci baru harus punya akar konsep yang jelas dan dibahas di
   issue terlebih dahulu — bahasa ini tumbuh dari prinsip, bukan tren.
+- Rujukan ayat wajib diverifikasi surah:ayat-nya sebelum ditulis.
+  Rujukan hadits menyebut kitab dan perawi masyhurnya (mis. Bukhari,
+  Muslim, Abu Dawud) tanpa mengarang nomor hadits; bila derajat atau
+  tafsirnya diperbincangkan, nyatakan itu. Materi fiqh (zakat, waris,
+  ibadah, muamalah) selalu disertai batas cakupan dan keterangan
+  bukan fatwa/tafsir — lihat `docs/hadits.md`.

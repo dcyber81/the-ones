@@ -12,13 +12,18 @@ tafsir: - kafarat zhihar berurutan (Al-Mujadilah: 3-4)
 tafsir: - haji bagi yang mampu (Ali Imran: 97; Al-Baqarah: 196-203)
 tafsir: Hitungan di sini alat belajar/perkiraan dengan parameter
 tafsir: terbuka, karena rincian mazhab dan keadaan pribadi bisa
-tafsir: berbeda. Untuk kewajiban sungguhan tanyakan kepada ulama.
+tafsir: berbeda. BUKAN FATWA — untuk kewajiban sungguhan
+tafsir: tanyakan kepada ulama.
 surah Ibadah:
     ayat nama_shalat():
         kembali ["Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya"]
 
     ayat rakaat_shalat(nama):
-        tafsir: Rakaat fardhu yang masyhur; 0 bila nama tak dikenal.
+        tafsir: Rakaat fardhu yang masyhur dari sunnah Nabi
+        tafsir: Muhammad shallallahu alaihi wasallam (praktik
+        tafsir: mutawatir umat; angka rakaat tidak disebut ayat).
+        tafsir: Subuh 2, Dzuhur 4, Ashar 4, Maghrib 3, Isya 4 —
+        tafsir: total sehari 17. 0 bila nama tak dikenal.
         jika nama == "Subuh" maka:
             kembali 2
         jika nama == "Dzuhur" maka:
@@ -43,23 +48,52 @@ surah Ibadah:
         kembali hari_tertinggal
 
     ayat fidyah_puasa(hari, biaya_makan_per_hari):
-        tafsir: Fidyah memberi makan orang miskin untuk setiap hari;
-        tafsir: biaya per hari sengaja menjadi parameter karena
-        tafsir: takaran/harga dan pendapat rincian bisa berbeda.
+        tafsir: Fidyah memberi makan orang miskin untuk setiap hari
+        tafsir: yang ditinggalkan (Al-Baqarah: 184). Takarannya
+        tafsir: diperselisihkan: banyak ulama (Syafi'iyah,
+        tafsir: Malikiyah, Hanabilah) menetapkan 1 mud makanan
+        tafsir: pokok per hari (+-0,6-0,75 kg); Hanafiyah
+        tafsir: menetapkan setengah sha' gandum atau 1 sha' bahan
+        tafsir: pokok lain. Karena itu biaya per hari sengaja
+        tafsir: menjadi parameter terbuka — bukan fatwa.
+        tafsir: Fidyah untuk yang tidak mampu berpuasa secara
+        tafsir: menetap (mis. lanjut usia); uzur sementara pada
+        tafsir: dasarnya diganti qada, rincian keadaan tertentu
+        tafsir: (hamil, menyusui, sakit) tanyakan kepada ulama.
         kembali hari * biaya_makan_per_hari
+
+    ayat pilihan_kafarat_sumpah():
+        tafsir: Al-Ma'idah: 89 — tiga pilihan pertama boleh dipilih
+        tafsir: salah satunya; puasa hanya bila tidak mampu
+        tafsir: ketiganya. Memberi makan: dari makanan rata-rata
+        tafsir: yang biasa diberikan kepada keluarga sendiri.
+        kembali [
+            "memberi makan sepuluh orang miskin",
+            "memberi pakaian kepada sepuluh orang miskin",
+            "memerdekakan budak",
+            "bila tidak mampu ketiganya: puasa tiga hari"
+        ]
 
     ayat kafarat_sumpah_makan(biaya_per_orang):
         tafsir: Memberi makan sepuluh orang miskin (Al-Ma'idah: 89).
         kembali 10 * biaya_per_orang
 
     ayat kafarat_sumpah_puasa():
-        tafsir: Bila tidak mampu pilihan sebelumnya: puasa tiga hari.
+        tafsir: Bila tidak mampu memberi makan/pakaian/memerdekakan:
+        tafsir: puasa tiga hari (Al-Ma'idah: 89). Berturut-turut
+        tafsir: atau tidak diperselisihkan ulama — bukan fatwa.
         kembali 3
 
     ayat kafarat_zhihar_makan(biaya_per_orang):
         tafsir: Pilihan terakhir kafarat zhihar: memberi makan
         tafsir: enam puluh orang miskin (Al-Mujadilah: 4).
         kembali 60 * biaya_per_orang
+
+    ayat kafarat_zhihar_puasa_bulan():
+        tafsir: Pilihan kedua kafarat zhihar bila tidak mampu
+        tafsir: memerdekakan budak: puasa dua bulan berturut-turut
+        tafsir: sebelum bercampur kembali (Al-Mujadilah: 4).
+        kembali 2
 
     ayat urutan_kafarat_zhihar():
         tafsir: Urutan tidak boleh dilompati semaunya; rincian
@@ -72,7 +106,10 @@ surah Ibadah:
 
     ayat manasik_haji():
         tafsir: Checklist garis besar untuk belajar, bukan panduan
-        tafsir: lapangan. Ikuti pembimbing dan ketentuan resmi.
+        tafsir: lapangan dan bukan fatwa. Ikuti pembimbing dan
+        tafsir: ketentuan resmi. Dam bagi haji tamattu'/qiran
+        tafsir: (Al-Baqarah: 196) dan rincian urutan sai tidak
+        tafsir: dirinci di sini.
         kembali [
             "niat dan ihram dari miqat",
             "thawaf dan sai bila termasuk rangkaian umrah/haji",
