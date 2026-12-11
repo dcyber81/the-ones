@@ -1,0 +1,117 @@
+# THE ONES — Bahasa Pemrograman Al-Qur'an
+
+**Penggagas: Miftahul Amin (Miftah)** — 11 Desember 2026.
+
+> Al-Qur'an adalah petunjuk bagi umat manusia sampai akhir zaman.
+> Maka di dalam pemrograman pun ia harusnya bisa diaplikasikan.
+
+THE ONES adalah bahasa pemrograman yang dibangun dari prinsip-prinsip
+Al-Qur'an. Bukan tempelan istilah pada bahasa yang sudah ada — aturan
+bahasanya sendiri lahir dari konsep Qur'ani:
+
+- **Program tanpa `niat` tidak boleh berjalan.** Niat dinyatakan sebelum amal.
+- **Setiap program dibuka `bismillah`.**
+- **`tabayyun()` adalah fungsi bawaan** — verifikasi sebelum percaya (Al-Hujurat: 6).
+- **Data berstatus `halal`/`haram`.** Data belum terverifikasi tidak bisa
+  mengalir ke layar, titipan, atau catatan sebelum dibersihkan `taubat()`.
+- **`amanah` tidak boleh diubah** — titipan dijaga oleh bahasa (An-Nisa: 58).
+- **`hisab.catat()`** — semua tercatat dan dicetak sebagai jejak audit di akhir.
+- **`tawakkal`** — penanganan galat: ikhtiar dulu, lalu serahkan dengan anggun.
+
+Namanya dari Al-Ikhlas: *"Qul huwallahu ahad"* — Katakanlah: Dialah Allah
+Yang Maha Esa. Spesifikasi lengkap: [SPEC.md](SPEC.md).
+
+## Mulai cepat
+
+Butuh Python 3 saja (stdlib, tanpa dependensi):
+
+```bash
+python3 theones.py examples/sapa.ones
+```
+
+```
+Assalamualaikum, Miftah
+=== HISAB ===
+1. sapa selesai
+```
+
+## Contoh
+
+```theones
+bismillah
+niat: "menyapa dengan baik"
+
+surah Sapa:
+    ayat utama:
+        amanah nama = "Miftah"
+        jika tabayyun(nama) maka:
+            ucap("Assalamualaikum, " + nama)
+        hisab.catat("sapa selesai")
+```
+
+Pembagian waris dengan pecahan An-Nisa (`examples/waris.ones`):
+
+```
+Harta waris: Rp120000000
+Istri (1/8): Rp15000000
+Ibu (1/6): Rp20000000
+Anak laki-laki (sisa): Rp85000000
+Timbangan lurus: total bagian sama dengan harta.
+=== HISAB ===
+1. pembagian waris selesai dan terverifikasi
+```
+
+Data dari luar berstatus haram sampai diverifikasi dan dibersihkan
+(`examples/amanah.ones`):
+
+```
+Kiriman belum terverifikasi, dibersihkan dulu...
+Pesan aman: scriptalert(xss)/scriptHalo dunia
+Tertangkap tawakkal: Baris 18: Data haram tidak boleh diucapkan. ...
+=== HISAB ===
+1. kiriman diverifikasi, dibersihkan, lalu disampaikan
+```
+
+Refrain Ar-Rahman sebagai loop (`examples/refrain.ones`) mencetak
+*"Fabiayyi ala'i rabbikuma tukadzdziban"* untuk setiap nikmat dalam daftar.
+
+## Struktur repo
+
+```
+theones.py          interpreter (lexer, parser, evaluator) — Python stdlib
+SPEC.md             spesifikasi bahasa v0.1
+examples/           sapa, waris, refrain, amanah (.ones)
+tests/run_tests.py  tes contoh + kasus galat (24 pemeriksaan)
+```
+
+Jalankan tes:
+
+```bash
+python3 tests/run_tests.py
+```
+
+## Prinsip inti → aturan bahasa
+
+1. **BISMILLAH** — mulai dengan niat yang benar; `niat` wajib dinyatakan.
+2. **TABAYYUN** (Al-Hujurat: 6) — verifikasi sebelum percaya; fungsi bawaan.
+3. **AMANAH** (An-Nisa: 58) — titipan tidak diubah, data haram tidak masuk titipan halal.
+4. **IHSAN** (Al-Baqarah: 195) — kerjakan sebaik-baiknya, sampai ke sel-selnya.
+5. **ADIL** (Ar-Rahman: 7-9) — timbangan lurus; yang bersih dikatakan bersih.
+6. **SABAR + ISTIQAMAH** (Al-Baqarah: 153) — konsisten, tetap jalan.
+7. **SYURA** (Asy-Syura: 38) — keputusan besar dimusyawarahkan.
+8. **HISAB** (Al-Isra: 14) — semua tercatat, bisa diaudit ulang.
+9. **LARANGAN MERUSAK** (Al-Baqarah: 11) — tidak mengambil yang bukan hak.
+10. **TAWAKKAL** (Ali Imran: 159) — setelah ikhtiar maksimal, serahkan.
+
+## Roadmap
+
+- [ ] v0.2: `untuk setiap` yang lebih kaya, kamus (dictionary), impor antar-surah
+- [ ] Pesan galat dwibahasa (Indonesia/Inggris) dan mode `--tafsir` (jelaskan program)
+- [ ] REPL interaktif
+- [ ] Syntax highlighting (VS Code) dan formatter
+- [ ] Compiler ke Python/JavaScript agar program THE ONES jalan di mana-mana
+- [ ] Perpustakaan standar: `zakat`, `waris`, `kalender hijriah`
+
+---
+
+*THE ONES adalah gagasan asli Miftahul Amin. Dibangun bersama Muse.*

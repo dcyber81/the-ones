@@ -1,0 +1,21 @@
+bismillah
+niat: "menjaga amanah data dari luar"
+
+tafsir: Data dari luar (mis. kiriman pengguna) berstatus haram:
+tafsir: belum terverifikasi, tidak boleh langsung diucapkan.
+tafsir: Verifikasi dengan tabayyun, bersihkan dengan taubat.
+surah Amanah:
+    ayat utama:
+        kiriman = haram("<script>alert('xss')</script>Halo dunia")
+        jika tabayyun(kiriman) maka:
+            ucap(kiriman)
+        selain:
+            ucap("Kiriman belum terverifikasi, dibersihkan dulu...")
+        bersih = taubat(kiriman)
+        amanah pesan: halal = bersih
+        ucap("Pesan aman: " + pesan)
+        tawakkal:
+            ucap(haram("data kotor yang mencoba lewat"))
+        jika_gagal galat:
+            ucap("Tertangkap tawakkal: " + galat)
+        hisab.catat("kiriman diverifikasi, dibersihkan, lalu disampaikan")

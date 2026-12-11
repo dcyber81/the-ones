@@ -1,0 +1,15 @@
+bismillah
+niat: "mengingat nikmat dengan pengulangan"
+
+tafsir: Surah Ar-Rahman mengulang satu ayat 31 kali:
+tafsir: "Fabiayyi ala'i rabbikuma tukadzdziban" — maka nikmat
+tafsir: Tuhanmu yang manakah yang kamu dustakan?
+tafsir: Di THE ONES, pengulangan adalah ulangi.
+surah Rahman:
+    ayat utama:
+        nikmat = ["mata yang melihat", "telinga yang mendengar",
+                  "akal yang berpikir", "hati yang merasa", "rezeki hari ini"]
+        ulangi n dalam nikmat:
+            ucap("Nikmat: " + n)
+            ucap("Fabiayyi ala'i rabbikuma tukadzdziban")
+        hisab.catat("menghitung nikmat selesai")

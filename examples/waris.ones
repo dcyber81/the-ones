@@ -1,0 +1,22 @@
+bismillah
+niat: "membagi harta waris dengan adil"
+
+tafsir: Terinspirasi ayat waris An-Nisa (4:11-12): bagian-bagian
+tafsir: pecahan yang persis — istri 1/8 (bila ada anak), ibu 1/6,
+tafsir: sisanya untuk anak laki-laki sebagai ashabah.
+surah Waris:
+    ayat bagian(harta, pembilang, penyebut):
+        kembali harta * pembilang / penyebut
+
+    ayat utama:
+        amanah harta = 120000000
+        istri = bagian(harta, 1, 8)
+        ibu = bagian(harta, 1, 6)
+        anak = harta - istri - ibu
+        ucap("Harta waris: Rp" + teks(harta))
+        ucap("Istri (1/8): Rp" + teks(istri))
+        ucap("Ibu (1/6): Rp" + teks(ibu))
+        ucap("Anak laki-laki (sisa): Rp" + teks(anak))
+        jika istri + ibu + anak == harta maka:
+            ucap("Timbangan lurus: total bagian sama dengan harta.")
+        hisab.catat("pembagian waris selesai dan terverifikasi")

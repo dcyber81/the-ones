@@ -1,0 +1,12 @@
+bismillah
+niat: "menyapa dengan baik"
+
+tafsir: Program pertama THE ONES — salam adalah pembuka yang baik.
+surah Sapa:
+    ayat utama:
+        amanah nama = "Miftah"
+        jika tabayyun(nama) maka:
+            ucap("Assalamualaikum, " + nama)
+        selain:
+            ucap("Assalamualaikum")
+        hisab.catat("sapa selesai")
