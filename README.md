@@ -116,6 +116,7 @@ docs/self-hosting.md  bootstrap dengan jujur + peta jalan kemandirian
 docs/bukti.md       yang terbukti + cara membuktikannya (bash bukti.sh)
 docs/sari-alquran.md  peta sari Al-Qur'an per ranah → fitur/pustaka/contoh
 docs/hadits.md      fungsi hadits: implementasi contoh resmi + sanad/tabayyun
+docs/ilmuwan.md     perintah ilmu Al-Qur'an + metode ilmuwan Muslim → THE ONES
 docs/keterbatasan.md  batas jujur: yang sudah diperbaiki, yang belum terbukti
 kripto/             vault amanah kripto: model .ones, compiler EVM langsung
                     (tanpa Solidity); AmanahVault.sol hanya jembatan/referensi

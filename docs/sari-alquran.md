@@ -136,6 +136,13 @@ Di THE ONES pola-pola itu menjadi cara merancang program dan kerja:
 | Makhluk melata dan burung adalah umat seperti manusia | Al-An'am: 38 | Kehati-hatian terhadap alam; belum ada pustaka lingkungan khusus | Peta/pola |
 | Yang mengetahui tidak sama dengan yang tidak mengetahui | Az-Zumar: 9 | Belajar, tabayyun, dan bukti yang bisa dijalankan ulang | Sudah ada |
 | Allah meninggikan orang beriman dan berilmu beberapa derajat | Al-Mujadilah: 11 | Pendidikan pemula dan anak-anak dalam `docs/belajar.md` | Sudah ada |
+| Allah bersumpah demi qalam dan apa yang mereka tulis | Al-Qalam: 1 | Tulisan/catatan dimuliakan; `hisab.catat()` dan dokumentasi | Sudah ada |
+| "Ya Tuhanku, tambahkanlah kepadaku ilmu" | Thaha: 114 | Ilmu tidak pernah tuntas; bahasa terus bertumbuh, tidak mengklaim selesai | Sudah ada |
+| "Perhatikanlah apa yang ada di langit dan di bumi" | Yunus: 101 | Observasi empiris; riset sebelum menyimpulkan | Sudah ada |
+| Memperhatikan unta, langit, gunung, bumi bagaimana diciptakan/ditegakkan/dihamparkan | Al-Ghasyiyah: 17-20 | Alam objek pengamatan yang sah; metode compare | Sudah ada |
+| Berita dari orang fasik wajib diteliti (tabayyanu) | Al-Hujurat: 6 | `tabayyun()`; data luar `haram` sampai terverifikasi; sanad hadis sebagai verifikasi sumber | Sudah ada |
+| Utang bertempo ditulis dengan penulis adil dan saksi | Al-Baqarah: 282 | `pustaka/muamalah.ones`; hisab permanen | Sudah ada |
+| Metode ilmuwan Muslim: observasi, eksperimen i'tibar, verifikasi sanad, matematika eksak | Al-'Alaq: 1-5; Ali Imran: 190-191; Ar-Rahman: 7-9 | Bedah lengkap di `docs/ilmuwan.md`: Al-Khwarizmi (aljabar/algoritma), Ibn al-Haytham (eksperimen), Al-Biruni (pengukuran), Ibn Sina, Al-Ghazali, Ibn Khaldun, Maryam al-Asturlabi, Fatimah al-Fihri | Baru dibuat |
 
 ## 9. Akhirat dan hisab
 
