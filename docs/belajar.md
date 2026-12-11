@@ -92,6 +92,40 @@ ucap(bersih)
 Jalankan: `examples/belajar-03.ones`. Di sana juga ada `tambah()`
 (menambah isi daftar) dan `gabung()` (menyambung daftar jadi teks).
 
+## Pelajaran 4 — Kamus, untuk setiap, dan pecahan persis
+
+**Kamus** menyimpan pasangan kunci dan nilai, seperti catatan rapi:
+
+```theones
+profil = {"nama": "Fatimah", "cita": "hafizah dan programmer"}
+ucap(profil["nama"])
+profil["hafalan"] = 7
+```
+
+**`untuk setiap`** mengunjungi isi daftar, kamus, atau teks satu per
+satu:
+
+```theones
+untuk setiap kunci_profil dalam profil:
+    ucap(kunci_profil + ": " + profil[kunci_profil])
+```
+
+**Pecahan** di THE ONES persis, tidak kira-kira. Di banyak bahasa
+`1/3 + 1/6` hasilnya 0,499999... yang hampir setengah. Di THE ONES:
+
+```theones
+ucap(1/3 + 1/6)          # 1/2, tepat
+ucap(120000000 * 1/8)    # bagian istri dalam waris, persis
+```
+
+Itulah kenapa pembagian waris dan zakat di pustaka THE ONES
+(`pustaka/waris.ones`, `pustaka/zakat.ones`) tidak pernah kehilangan
+satu rupiah pun karena pembulatan. Kalau memang ingin bentuk desimal,
+minta secara sadar dengan `desimal(1/8)` → 0.125.
+
+Jalankan: `examples/belajar-04.ones`. Contoh lain: `examples/kamus.ones`,
+`examples/untuk-setiap.ones`, `examples/zakat.ones`.
+
 ## Latihan
 
 Kerjakan dulu, baru lihat jawabannya.

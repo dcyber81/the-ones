@@ -1,4 +1,4 @@
-# Spesifikasi Bahasa THE ONES — v0.2
+# Spesifikasi Bahasa THE ONES — v0.3
 
 **Penggagas:** Miftahul Amin (Miftah), 11 Desember 2026.
 **Status:** draf hidup — interpreter referensi `theones.py` (Python, stdlib saja).
@@ -56,7 +56,20 @@ Komentar dokumentasi diawali `tafsir:`.
 | teks    | `"Assalamualaikum"`       | string, kutip ganda/tunggal      |
 | benar/salah | `benar`, `salah`      | boolean                          |
 | daftar  | `[1, 2, 3]`, `["a", "b"]`| list, boleh multi-baris          |
+| kamus   | `{"nama": "Fatimah"}`     | pasangan kunci -> nilai (v0.3)   |
+| pecahan | `1/8`, `pecahan(1, 40)`   | pecahan EKSAK, tanpa pembulatan  |
 | kosong  | (hasil ayat tanpa kembali)| ketiadaan nilai                  |
+
+Pembagian bilangan bulat/pecahan selalu eksak: `1/8` adalah pecahan
+1/8 (bukan 0.125), `1/3 + 1/6` tepat `1/2`. Bentuk desimal hanya
+muncul bila salah satu operand desimal, atau diminta sadar dengan
+`desimal(x)`. Inilah fondasi hitungan waris/zakat yang tidak pernah
+kehilangan nilai karena pembulatan.
+
+Kamus: kunci teks/angka, nilai apa saja. `kamus["kunci"]` membaca,
+`kamus["kunci"] = nilai` menulis/menambah, `kunci(kamus)` daftar
+kunci, `ada_kunci(kamus, k)` memeriksa, `panjang(kamus)` jumlah
+pasangan. Status haram menular dari kunci/nilai di dalamnya.
 
 Setiap nilai juga membawa status **halal** (bawaan) atau **haram**
 (belum terverifikasi) — lihat §7.
@@ -87,6 +100,12 @@ ulangi 5 kali:              # pengulangan tetap (refrain Ar-Rahman)
 ulangi selama kondisi:      # pengulangan bersyarat
     ...
 ulangi item dalam daftar:   # iterasi daftar
+    ...
+untuk setiap item dalam daftar:   # sama, gaya v0.3
+    ...
+untuk setiap kunci dalam kamus:   # iterasi kunci kamus
+    ...
+untuk setiap huruf dalam teks:    # iterasi huruf teks
     ...
 
 berhenti    # keluar dari loop
@@ -150,7 +169,15 @@ Jalan keluarnya selalu sama: verifikasi (`tabayyun`), lalu bersihkan
 | `huruf_besar(x)` / `huruf_kecil(x)` | ubah kapitalisasi teks             |
 | `rapikan(x)`       | buang spasi awal/akhir teks                             |
 | `ganti(teks, lama, baru)` | ganti bagian teks                                |
-| `mengandung(x, bagian)` | teks/daftar mengandung bagian → benar/salah        |
+| `mengandung(x, bagian)` | teks/daftar/kamus mengandung bagian/kunci → benar/salah |
+| `kunci(kamus)`     | daftar kunci kamus (v0.3)                               |
+| `ada_kunci(kamus, k)` | kamus punya kunci k → benar/salah (v0.3)             |
+| `pecahan(p, q)`    | pecahan eksak p/q (v0.3)                                |
+| `pembilang(x)` / `penyebut(x)` | bagian pecahan (v0.3)                       |
+| `desimal(x)`       | bentuk desimal kira-kira, diminta sadar (v0.3)          |
+| `hari_ini()`       | tanggal hari ini, teks `YYYY-MM-DD` (v0.3)              |
+| `nama_hari([tanggal])` | nama hari Indonesia (v0.3)                          |
+| `format_tanggal(t)` | `2026-12-11` → `11 Desember 2026` (v0.3)               |
 | `hisab.catat(x)`   | tambah catatan audit; dicetak di akhir program          |
 
 Semua fungsi di atas meneruskan status haram: hasil operasi yang
@@ -208,11 +235,14 @@ berlanjut. Ikhtiar dulu, lalu serahkan.
 
 ## 12. Galat
 
-Pesan galat berbahasa Indonesia dan menyebut nomor baris, misalnya:
+Pesan galat berbahasa Indonesia sederhana, menyebut nomor baris,
+disertai padanan Inggris singkat dan petunjuk perbaikan bila ada
+(dwibahasa sejak v0.3), misalnya:
 
 ```
-Galat: Baris 18: Data haram tidak boleh diucapkan. Verifikasi dengan
-tabayyun() dan bersihkan dengan taubat() dulu
+Galat: Baris 6: Variabel 'namaa' belum dideklarasikan
+  EN: Line 6: Variable 'namaa' is not declared yet
+  Petunjuk: Maksudmu 'nama'? Periksa ejaannya
 ```
 
 Program yang tidak dibuka `bismillah` atau tanpa `niat` ditolak sebelum
@@ -223,6 +253,7 @@ satu pernyataan pun berjalan.
 `bismillah` `niat` `surah` `ayat` `jika` `maka` `selain` `ulangi` `kali`
 `selama` `dalam` `amanah` `kembali` `tawakkal` `jika_gagal` `berhenti`
 `lanjut` `benar` `salah` `dan` `atau` `tidak` `halal` `tafsir` `impor`
+`untuk` `setiap`
 
 ## 14. Contoh program
 
@@ -232,6 +263,22 @@ Lihat folder `examples/`:
 - `waris.ones` — pembagian waris pecahan An-Nisa.
 - `refrain.ones` — pengulangan refrain Ar-Rahman atas daftar nikmat.
 - `amanah.ones` — data haram, tabayyun, taubat, tawakkal, hisab.
-- `belajar-01..03.ones` — pelajaran pemula (lihat `docs/belajar.md`).
+- `belajar-01..04.ones` — pelajaran pemula (lihat `docs/belajar.md`).
 - `impor-utama.ones` + `modul-salam.ones` — impor antar-surah.
+- `kamus.ones`, `untuk-setiap.ones`, `zakat.ones` — fitur v0.3 + pustaka.
 - `../kerja/audit-minerva.ones` — alur kerja audit sungguhan.
+
+## 15. Pustaka standar (v0.3)
+
+Modul `.ones` di `pustaka/`, dipakai dengan `impor`:
+
+- `matematika.ones` — `faktorial`, `prima`, `fpb`, `kpk`, `pangkat`, `mutlak`.
+- `teks.ones` — `balik_teks`, `kapital_awal`, `hitung_kata`,
+  `ulangi_teks`, `judul`.
+- `zakat.ones` — `nisab_mal`, `zakat_mal` (1/40 di atas nisab 85 gram
+  emas), `zakat_pertanian` (1/10 atau 1/20, nisab 653 kg),
+  `zakat_fitrah`. Pecahan eksak.
+- `waris.ones` — `hitung_waris(harta, ada_istri, ada_suami, ada_ibu,
+  ada_ayah, anak_laki, anak_perempuan)` → kamus bagian. Cakupan
+  sederhana An-Nisa 4:11-12; belum 'aul/radd/saudara. Alat belajar,
+  bukan fatwa.

@@ -1,0 +1,15 @@
+bismillah
+niat: "belajar kamus, untuk setiap, dan pecahan eksak"
+
+tafsir: Pelajaran 4 — lihat docs/belajar.md.
+surah Belajar04:
+    ayat utama:
+        profil = {"nama": "Fatimah", "cita": "hafizah dan programmer"}
+        untuk setiap kunci_profil dalam profil:
+            ucap(kunci_profil + ": " + profil[kunci_profil])
+
+        tafsir: Pecahan di THE ONES persis, tidak kira-kira:
+        tafsir: 1/3 + 1/6 tepat 1/2.
+        ucap("1/3 + 1/6 = " + teks(1/3 + 1/6))
+        ucap("Bagian istri dari Rp120.000.000 adalah Rp"
+             + teks(120000000 * 1/8))

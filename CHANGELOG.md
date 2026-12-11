@@ -2,6 +2,42 @@
 
 Semua perubahan penting THE ONES dicatat di sini (hisab versi).
 
+## [0.3.0] — 2026-12-11
+
+### Ditambah
+- **Kamus (dictionary)**: literal `{"nama": "Fatimah"}`, baca/tulis
+  `kamus["kunci"]`, `kunci()`, `ada_kunci()`, `panjang()`,
+  `mengandung()`; status haram menular dari isi kamus.
+- **`untuk setiap x dalam ...`**: iterasi daftar, kunci kamus, dan
+  huruf teks (`ulangi x dalam ...` juga kini menerima kamus/teks).
+- **Pecahan eksak**: pembagian bilangan bulat/pecahan tidak lagi
+  dibulatkan — `1/8` tetap 1/8, `1/3 + 1/6` tepat `1/2`.
+  `pecahan(p, q)`, `pembilang()`, `penyebut()`, dan `desimal()`
+  untuk bentuk kira-kira yang diminta sadar.
+- **Tanggal/waktu**: `hari_ini()`, `nama_hari()`,
+  `format_tanggal("2026-12-11")` → `11 Desember 2026`.
+- **Galat dwibahasa yang ramah**: pesan Indonesia sederhana +
+  padanan Inggris + petunjuk perbaikan, termasuk saran ejaan
+  ("Maksudmu 'nama'?") untuk variabel/kunci yang salah ketik.
+- **Pustaka standar** `pustaka/`: `matematika.ones` (faktorial,
+  prima, fpb, kpk), `teks.ones`, `zakat.ones` (mal/pertanian/
+  fitrah, pecahan eksak), `waris.ones` (pembagian waris An-Nisa
+  sederhana, hasil kamus).
+- Contoh `zakat.ones`, `kamus.ones`, `untuk-setiap.ones`,
+  `belajar-04.ones` + Pelajaran 4 di `docs/belajar.md`.
+
+### Diperbaiki
+- Bug lama: `1 + 0` (dan operasi apa pun dengan operand 0 selain
+  pembagian) keliru dilaporkan "pembagian dengan nol" karena semua
+  operator dievaluasi sekaligus. Kini hanya operator yang dipakai.
+
+### Catatan
+- Kompatibel ke belakang: semua program v0.1/v0.2 berjalan tanpa
+  perubahan; satu-satunya perbedaan tampilan adalah hasil bagi
+  bilangan bulat yang tidak utuh kini tampil sebagai pecahan
+  persis (`7/2`), bukan desimal (`3.5`) — pakai `desimal()` untuk
+  bentuk lama. Tes: 72 pemeriksaan.
+
 ## [0.2.0] — 2026-12-11
 
 ### Ditambah

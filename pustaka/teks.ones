@@ -1,0 +1,37 @@
+bismillah
+niat: "pustaka teks THE ONES: olah teks sehari-hari"
+
+tafsir: Pakai dengan: impor "../pustaka/teks.ones"
+surah Teks:
+    ayat balik_teks(s):
+        hasil = ""
+        untuk setiap huruf dalam s:
+            hasil = huruf + hasil
+        kembali hasil
+
+    ayat kapital_awal(s):
+        tafsir: huruf pertama besar, sisanya apa adanya.
+        jika panjang(s) == 0 maka:
+            kembali s
+        kembali huruf_besar(potong(s, 0, 1)) + potong(s, 1)
+
+    ayat hitung_kata(s):
+        tafsir: jumlah kata yang dipisah spasi.
+        bersih = rapikan(s)
+        jika panjang(bersih) == 0 maka:
+            kembali 0
+        kembali panjang(pisah(bersih))
+
+    ayat ulangi_teks(s, n):
+        hasil = ""
+        ulangi n kali:
+            hasil = hasil + s
+        kembali hasil
+
+    ayat judul(s):
+        tafsir: Setiap Kata Diawali Huruf Besar.
+        kata = pisah(rapikan(s))
+        hasil = []
+        untuk setiap k dalam kata:
+            hasil = tambah(hasil, kapital_awal(huruf_kecil(k)))
+        kembali gabung(hasil, " ")

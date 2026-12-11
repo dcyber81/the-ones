@@ -1,0 +1,25 @@
+bismillah
+niat: "untuk setiap: mengunjungi daftar, kamus, dan teks satu per satu"
+
+surah UntukSetiap:
+    impor "../pustaka/matematika.ones"
+    impor "../pustaka/teks.ones"
+
+    ayat utama:
+        nikmat = ["iman", "sehat", "keluarga", "rezeki"]
+        untuk setiap n dalam nikmat:
+            ucap("Alhamdulillah atas nikmat " + n)
+
+        hafalan = {"Al-Fatihah": "lancar", "Al-Ikhlas": "lancar",
+                   "Ar-Rahman": "proses"}
+        untuk setiap surah_nama dalam hafalan:
+            ucap(surah_nama + ": " + hafalan[surah_nama])
+
+        ucap("Faktorial 5 = " + teks(faktorial(5)))
+        ucap("FPB(24, 36) = " + teks(fpb(24, 36)))
+        ucap("KPK(4, 6) = " + teks(kpk(4, 6)))
+        jika prima(17) maka:
+            ucap("17 adalah bilangan prima")
+        ucap(judul("bahasa pemrograman the ones"))
+        ucap("Hari ini: " + nama_hari() + ", "
+             + format_tanggal(hari_ini()))

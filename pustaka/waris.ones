@@ -1,0 +1,78 @@
+bismillah
+niat: "pustaka waris THE ONES: pembagian waris pecahan eksak An-Nisa"
+
+tafsir: Pakai dengan: impor "../pustaka/waris.ones"
+tafsir: Bagian-bagian pokok An-Nisa 4:11-12 dihitung dengan pecahan
+tafsir: eksak, hasilnya kamus nama -> jumlah.
+tafsir: Cakupan sederhana: istri/suami, ibu, ayah, anak laki-laki,
+tafsir: anak perempuan. Belum menangani 'aul, radd, kakek/nenek,
+tafsir: saudara, dan wasiat/utang. Sisa yang tidak terbagi
+tafsir: dilaporkan sebagai kunci "sisa". Ini alat belajar dan
+tafsir: perkiraan, bukan fatwa — untuk perkara sungguhan
+tafsir: konsultasikan kepada ulama/ahli faraidh.
+surah Waris:
+    ayat hitung_waris(harta, ada_istri, ada_suami, ada_ibu, ada_ayah, anak_laki, anak_perempuan):
+        ada_anak = anak_laki + anak_perempuan > 0
+        hasil = {}
+        terpakai = 0
+
+        jika ada_istri maka:
+            bagian = pecahan(1, 4)
+            jika ada_anak maka:
+                bagian = pecahan(1, 8)
+            hasil["istri"] = harta * bagian
+            terpakai = terpakai + bagian
+
+        jika ada_suami maka:
+            bagian = pecahan(1, 2)
+            jika ada_anak maka:
+                bagian = pecahan(1, 4)
+            hasil["suami"] = harta * bagian
+            terpakai = terpakai + bagian
+
+        jika ada_ibu maka:
+            bagian = pecahan(1, 3)
+            jika ada_anak maka:
+                bagian = pecahan(1, 6)
+            hasil["ibu"] = harta * bagian
+            terpakai = terpakai + bagian
+
+        jika ada_ayah dan ada_anak maka:
+            tafsir: Ayah mendapat 1/6 bila ada anak; sisanya
+            tafsir: menyusul sebagai ashabah bila tidak ada anak laki.
+            hasil["ayah"] = harta * pecahan(1, 6)
+            terpakai = terpakai + pecahan(1, 6)
+
+        jika anak_laki == 0 dan anak_perempuan > 0 maka:
+            tafsir: Anak perempuan tanpa anak laki-laki:
+            tafsir: satu orang 1/2, dua atau lebih berbagi 2/3.
+            bagian = pecahan(2, 3)
+            jika anak_perempuan == 1 maka:
+                bagian = pecahan(1, 2)
+            hasil["anak_perempuan"] = harta * bagian
+            hasil["setiap_anak_perempuan"] = harta * bagian / anak_perempuan
+            terpakai = terpakai + bagian
+
+        sisa = 1 - terpakai
+
+        jika anak_laki > 0 maka:
+            tafsir: Sisa untuk anak-anak, laki-laki : perempuan = 2 : 1.
+            satuan = sisa / (2 * anak_laki + anak_perempuan)
+            hasil["anak_laki"] = harta * satuan * 2 * anak_laki
+            hasil["setiap_anak_laki"] = harta * satuan * 2
+            jika anak_perempuan > 0 maka:
+                hasil["anak_perempuan"] = harta * satuan * anak_perempuan
+                hasil["setiap_anak_perempuan"] = harta * satuan
+            sisa = 0
+
+        jika sisa > 0 maka:
+            jika ada_ayah maka:
+                tafsir: Ayah sebagai ashabah mengambil sisa.
+                jika ada_kunci(hasil, "ayah") maka:
+                    hasil["ayah"] = hasil["ayah"] + harta * sisa
+                selain:
+                    hasil["ayah"] = harta * sisa
+            selain:
+                hasil["sisa"] = harta * sisa
+
+        kembali hasil

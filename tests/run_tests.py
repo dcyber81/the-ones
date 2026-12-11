@@ -62,6 +62,19 @@ harapan = {
                         "Temanku ada 3: Aisyah, Maryam, Khadijah"],
     "impor-utama.ones": ["Assalamualaikum, Miftah!",
                          "Assalamualaikum, para pembelajar THE ONES!"],
+    "zakat.ones": ["Nisab zakat mal: Rp85000000",
+                   "Zakat mal: Rp2500000",
+                   "Zakat fitrah 4 jiwa: Rp150000"],
+    "kamus.ones": ["Fatimah tinggal di Jakarta",
+                   "Kunci kamus: [nama, umur, kota, hafalan]",
+                   "Bagian anak laki-laki: Rp85000000"],
+    "untuk-setiap.ones": ["Alhamdulillah atas nikmat iman",
+                          "Ar-Rahman: proses",
+                          "Faktorial 5 = 120", "FPB(24, 36) = 12",
+                          "17 adalah bilangan prima",
+                          "Bahasa Pemrograman The Ones"],
+    "belajar-04.ones": ["nama: Fatimah", "1/3 + 1/6 = 1/2",
+                        "Rp15000000"],
 }
 for nama_file, potongan in harapan.items():
     kode, keluar, galat = jalankan_file(ROOT / "examples" / nama_file)
@@ -184,6 +197,108 @@ kode, keluar, galat = jalankan_sumber(
     '    ayat utama:\n        ucap("hai")\n')
 cek("impor berkas tidak ada ditolak",
     kode != 0 and "mengimpor" in galat,
+    f"exit={kode} stderr={galat.strip()!r}")
+
+print("== Fitur v0.3 ==")
+kode, keluar, galat = jalankan_sumber(
+    'bismillah\nniat: "uji kamus dan untuk setiap"\nsurah Uji:\n'
+    '    ayat utama:\n'
+    '        orang = {"nama": "Fatimah", "umur": 10}\n'
+    '        orang["kota"] = "Jakarta"\n'
+    '        ucap(orang["nama"] + " " + teks(panjang(orang)))\n'
+    '        ucap(ada_kunci(orang, "kota"))\n'
+    '        untuk setiap k dalam orang:\n'
+    '            ucap(k)\n'
+    '        total = 0\n'
+    '        untuk setiap huruf dalam "salam":\n'
+    '            total = total + 1\n'
+    '        ucap(total)\n')
+cek("kamus literal/indeks/tambah kunci + untuk setiap kamus/teks",
+    kode == 0 and "Fatimah 3" in keluar and "benar" in keluar
+    and "kota" in keluar and keluar.strip().endswith("5"),
+    f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
+
+kode, keluar, galat = jalankan_sumber(
+    'bismillah\nniat: "uji pecahan eksak"\nsurah Uji:\n'
+    '    ayat utama:\n'
+    '        ucap(1/8)\n'
+    '        jika 1/3 + 1/6 == 1/2 maka:\n'
+    '            ucap("eksak")\n'
+    '        ucap(pecahan(2, 4))\n'
+    '        ucap(pembilang(3/4))\n'
+    '        ucap(penyebut(3/4))\n'
+    '        ucap(desimal(1/8))\n'
+    '        ucap(1 + 0)\n')
+cek("pecahan eksak (1/8, 1/3+1/6=1/2, desimal) + regresi 1+0",
+    kode == 0 and "1/8" in keluar and "eksak" in keluar
+    and "1/2" in keluar and "0.125" in keluar
+    and keluar.strip().endswith("1"),
+    f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
+
+kode, keluar, galat = jalankan_sumber(
+    'bismillah\nniat: "uji tanggal"\nsurah Uji:\n'
+    '    ayat utama:\n'
+    '        ucap(format_tanggal("2026-12-11"))\n'
+    '        ucap(nama_hari("2026-12-11"))\n'
+    '        ucap(panjang(hari_ini()))\n')
+cek("tanggal: format_tanggal/nama_hari/hari_ini",
+    kode == 0 and "11 Desember 2026" in keluar
+    and "Jumat" in keluar and keluar.strip().endswith("10"),
+    f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
+
+# pustaka diimpor relatif terhadap program: tulis program uji di root repo
+with tempfile.NamedTemporaryFile(
+        "w", suffix=".ones", dir=ROOT, delete=False,
+        encoding="utf-8") as f:
+    f.write(
+        'bismillah\nniat: "uji pustaka"\nsurah Uji:\n'
+        '    impor "pustaka/matematika.ones"\n'
+        '    impor "pustaka/teks.ones"\n'
+        '    impor "pustaka/zakat.ones"\n'
+        '    impor "pustaka/waris.ones"\n'
+        '    ayat utama:\n'
+        '        ucap(faktorial(6))\n'
+        '        ucap(kpk(4, 6))\n'
+        '        jika prima(17) dan tidak prima(18) maka:\n'
+        '            ucap("prima ok")\n'
+        '        ucap(balik_teks("salam"))\n'
+        '        ucap(hitung_kata("assalamualaikum warahmatullah"))\n'
+        '        ucap(zakat_mal(100000000, 1000000))\n'
+        '        ucap(zakat_mal(1000000, 1000000))\n'
+        '        b = hitung_waris(240, salah, benar, benar, benar, 0, 0)\n'
+        '        ucap(b["suami"])\n'
+        '        ucap(b["ibu"])\n'
+        '        ucap(b["ayah"])\n')
+    path_pustaka = f.name
+try:
+    kode, keluar, galat = jalankan_file(path_pustaka)
+finally:
+    Path(path_pustaka).unlink(missing_ok=True)
+cek("pustaka matematika/teks/zakat/waris",
+    kode == 0 and "720" in keluar and "12" in keluar
+    and "prima ok" in keluar and "malas" in keluar
+    and "2500000" in keluar and "120" in keluar
+    and "80" in keluar and keluar.strip().endswith("40"),
+    f"exit={kode} stdout={keluar!r} stderr={galat.strip()!r}")
+
+kode, keluar, galat = jalankan_sumber(
+    'bismillah\nniat: "uji galat ramah"\nsurah Uji:\n'
+    '    ayat utama:\n'
+    '        nama = "Fatimah"\n'
+    '        ucap(namaa)\n')
+cek("galat dwibahasa + petunjuk ejaan",
+    kode != 0 and "Baris 6" in galat and "EN: Line 6" in galat
+    and "Maksudmu 'nama'?" in galat,
+    f"exit={kode} stderr={galat.strip()!r}")
+
+kode, keluar, galat = jalankan_sumber(
+    'bismillah\nniat: "uji kunci hilang"\nsurah Uji:\n'
+    '    ayat utama:\n'
+    '        orang = {"nama": "Fatimah"}\n'
+    '        ucap(orang["namaa"])\n')
+cek("galat kunci kamus + petunjuk kunci mirip",
+    kode != 0 and "tidak ada di kamus" in galat
+    and "Maksudmu kunci 'nama'?" in galat,
     f"exit={kode} stderr={galat.strip()!r}")
 
 print(f"\nHasil: {lolos} lolos, {gagal} gagal")

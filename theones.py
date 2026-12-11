@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-THE ONES — interpreter v0.2
+THE ONES — interpreter v0.3
 
 Bahasa pemrograman berdasarkan Al-Qur'an, gagasan Miftahul Amin (Miftah).
 Al-Qur'an adalah petunjuk bagi umat manusia sampai akhir zaman;
@@ -11,11 +11,14 @@ Penggunaan:
 """
 
 import ast
+import datetime
+import difflib
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 
-VERSI = "0.2.0"
+VERSI = "0.3.0"
 
 
 # ---------------------------------------------------------------------------
@@ -23,17 +26,27 @@ VERSI = "0.2.0"
 # ---------------------------------------------------------------------------
 
 class GalatTheOnes(Exception):
-    """Galat program THE ONES, dengan nomor baris bila diketahui."""
+    """Galat program THE ONES, dengan nomor baris bila diketahui.
 
-    def __init__(self, pesan, baris=None):
+    Pesan utama berbahasa Indonesia sederhana; `inggris` adalah padanan
+    singkatnya (dwibahasa) dan `petunjuk` saran perbaikan bila ada."""
+
+    def __init__(self, pesan, baris=None, inggris=None, petunjuk=None):
         self.pesan = pesan
         self.baris = baris
+        self.inggris = inggris
+        self.petunjuk = petunjuk
         super().__init__(pesan)
 
     def __str__(self):
-        if self.baris:
-            return f"Baris {self.baris}: {self.pesan}"
-        return self.pesan
+        baris_teks = [f"Baris {self.baris}: {self.pesan}" if self.baris
+                      else self.pesan]
+        if self.inggris:
+            letak = f"Line {self.baris}: " if self.baris else ""
+            baris_teks.append(f"  EN: {letak}{self.inggris}")
+        if self.petunjuk:
+            baris_teks.append(f"  Petunjuk: {self.petunjuk}")
+        return "\n".join(baris_teks)
 
 
 class _Kembali(Exception):
@@ -84,8 +97,19 @@ def format_nilai(nilai):
         return "kosong"
     if isinstance(isi, float) and isi.is_integer():
         return str(int(isi))
+    if isinstance(isi, Fraction):
+        # Pecahan eksak: 1/8 tetap "1/8", yang utuh tampil sebagai bilangan.
+        if isi.denominator == 1:
+            return str(isi.numerator)
+        return f"{isi.numerator}/{isi.denominator}"
     if isinstance(isi, list):
         return "[" + ", ".join(format_nilai(x) for x in isi) + "]"
+    if isinstance(isi, dict):
+        pasangan = ", ".join(
+            f"{kunci!r}: {format_nilai(nilai)}" if isinstance(kunci, str)
+            else f"{kunci}: {format_nilai(nilai)}"
+            for kunci, nilai in isi.items())
+        return "{" + pasangan + "}"
     return str(isi)
 
 
@@ -93,9 +117,9 @@ def kebenaran(nilai):
     isi = nilai.isi if isinstance(nilai, Nilai) else nilai
     if isi is None or isi is False:
         return False
-    if isinstance(isi, (int, float)) and isi == 0:
+    if isinstance(isi, (int, float, Fraction)) and isi == 0:
         return False
-    if isinstance(isi, (str, list)) and len(isi) == 0:
+    if isinstance(isi, (str, list, dict)) and len(isi) == 0:
         return False
     return True
 
@@ -106,9 +130,9 @@ def kebenaran(nilai):
 
 KATA_KUNCI = {
     "bismillah", "niat", "surah", "ayat", "jika", "maka", "selain",
-    "ulangi", "kali", "selama", "dalam", "amanah", "kembali", "tawakkal",
-    "jika_gagal", "berhenti", "lanjut", "benar", "salah", "dan", "atau",
-    "tidak", "halal", "tafsir", "impor",
+    "ulangi", "kali", "selama", "dalam", "untuk", "setiap", "amanah",
+    "kembali", "tawakkal", "jika_gagal", "berhenti", "lanjut", "benar",
+    "salah", "dan", "atau", "tidak", "halal", "tafsir", "impor",
 }
 
 _TOKEN_RE = re.compile(r"""
@@ -116,7 +140,7 @@ _TOKEN_RE = re.compile(r"""
   | (?P<angka>\d+(?:\.\d+)?)
   | (?P<teks>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')
   | (?P<nama>[A-Za-z_À-￿][A-Za-z0-9_À-￿]*)
-  | (?P<op>==|!=|<=|>=|//|[-+*/%<>=(),:\[\].])
+  | (?P<op>==|!=|<=|>=|//|[-+*/%<>=(),:\[\].{}])
 """, re.VERBOSE)
 
 
@@ -195,9 +219,9 @@ def lex(sumber):
             elif jenis == "nama":
                 token.append(Token("NAMA", teks, nomor))
             else:
-                if teks in ("(", "["):
+                if teks in ("(", "[", "{"):
                     kedalaman_kurung += 1
-                elif teks in (")", "]"):
+                elif teks in (")", "]", "}"):
                     kedalaman_kurung -= 1
                 token.append(Token("OP", teks, nomor))
         if kedalaman_kurung == 0:
@@ -258,13 +282,34 @@ class Parser:
         if t.jenis == "NEWLINE":
             self.ambil()
 
+    def _indeks_diikuti_samadengan(self):
+        """Benar bila pola saat ini nama[...] = ... (penugasan indeks),
+        bukan sekadar ekspresi nama[...]."""
+        kedalaman = 0
+        i = self.pos + 1
+        while i < len(self.token):
+            t = self.token[i]
+            if t.jenis == "OP" and t.nilai in ("[", "(", "{"):
+                kedalaman += 1
+            elif t.jenis == "OP" and t.nilai in ("]", ")", "}"):
+                kedalaman -= 1
+                if kedalaman == 0:
+                    berikut = self.token[i + 1] if i + 1 < len(self.token) else t
+                    return berikut.jenis == "OP" and berikut.nilai == "="
+            elif t.jenis in ("NEWLINE", "EOF"):
+                return False
+            i += 1
+        return False
+
     # -- program -------------------------------------------------------------
     def parse_program(self):
         # bismillah wajib di baris pertama
         if not self.cocok_nama("bismillah"):
             t = self.lihat()
             raise GalatTheOnes(
-                "Program harus dibuka dengan 'bismillah'", t.baris)
+                "Program harus dibuka dengan 'bismillah'", t.baris,
+                inggris="A program must open with 'bismillah'",
+                petunjuk="Tulis 'bismillah' sebagai baris pertama program")
         self.ambil()
         self.harap_newline()
 
@@ -273,7 +318,10 @@ class Parser:
             t = self.lihat()
             raise GalatTheOnes(
                 "Program tanpa niat tidak boleh berjalan. "
-                "Tulis: niat: \"tujuan program\"", t.baris)
+                "Tulis: niat: \"tujuan program\"", t.baris,
+                inggris="A program without a declared intention (niat) "
+                        "may not run",
+                petunjuk="Tambahkan baris kedua: niat: \"tujuan program ini\"")
         baris_niat = self.ambil().baris
         self.harap_op(":", "Setelah 'niat' diharapkan ':'")
         bagian = []
@@ -324,6 +372,9 @@ class Parser:
         if self.cocok_nama("ulangi"):
             return self.parse_ulangi()
 
+        if self.cocok_nama("untuk"):
+            return self.parse_untuk_setiap()
+
         if self.cocok_nama("tawakkal"):
             return self.parse_tawakkal()
 
@@ -369,6 +420,19 @@ class Parser:
             baris = self.ambil().baris
             self.harap_newline()
             return ("lanjut", baris)
+
+        # penugasan indeks: nama[kunci] = expr  (kamus/daftar)
+        if (t.jenis == "NAMA" and self.lihat(1).jenis == "OP"
+                and self.lihat(1).nilai == "["
+                and self._indeks_diikuti_samadengan()):
+            nama = self.ambil().nilai
+            self.ambil()  # [
+            kunci = self.parse_expr()
+            self.harap_op("]", "Diharapkan ']' setelah kunci")
+            self.harap_op("=")
+            expr = self.parse_expr()
+            self.harap_newline()
+            return ("tugas_indeks", t.baris, nama, kunci, expr)
 
         # penugasan: nama = expr
         if t.jenis == "NAMA" and self.lihat(1).jenis == "OP" and self.lihat(1).nilai == "=":
@@ -451,6 +515,21 @@ class Parser:
         self.harap_op(":", "Setelah 'kali' diharapkan ':'")
         self.harap_newline()
         return ("ulangi_kali", baris, jumlah, self.parse_blok())
+
+    def parse_untuk_setiap(self):
+        # untuk setiap item dalam daftar/kamus/teks:
+        baris = self.harap_nama("untuk").baris
+        self.harap_nama("setiap",
+                        "Setelah 'untuk' diharapkan 'setiap', mis. "
+                        "'untuk setiap item dalam daftar:'")
+        nama = self.harap_nama(
+            pesan="Setelah 'untuk setiap' diharapkan nama variabel").nilai
+        self.harap_nama("dalam",
+                        "Setelah nama variabel diharapkan 'dalam'")
+        wadah = self.parse_expr()
+        self.harap_op(":", "Setelah 'untuk setiap ... dalam ...' diharapkan ':'")
+        self.harap_newline()
+        return ("ulangi_dalam", baris, nama, wadah, self.parse_blok())
 
     def parse_tawakkal(self):
         baris = self.harap_nama("tawakkal").baris
@@ -582,7 +661,28 @@ class Parser:
                     break
             self.harap_op("]", "Diharapkan ']' setelah daftar")
             return ("daftar", baris, elemen)
-        raise GalatTheOnes(f"Ekspresi tidak dikenal: {t.nilai!r}", t.baris)
+        if self.cocok_op("{"):
+            baris = self.ambil().baris
+            pasangan = []
+            if not self.cocok_op("}"):
+                while True:
+                    kunci = self.parse_expr()
+                    self.harap_op(":", "Di dalam kamus, kunci dan nilai "
+                                        "dipisah ':', mis. {\"nama\": \"Fatimah\"}")
+                    nilai = self.parse_expr()
+                    pasangan.append((kunci, nilai))
+                    if self.cocok_op(","):
+                        self.ambil()
+                        if self.cocok_op("}"):
+                            break
+                        continue
+                    break
+            self.harap_op("}", "Diharapkan '}' setelah kamus")
+            return ("kamus", baris, pasangan)
+        raise GalatTheOnes(
+            f"Ekspresi tidak dikenal: {t.nilai!r}", t.baris,
+            inggris=f"Unknown expression: {t.nilai!r}",
+            petunjuk="Periksa ejaan dan tanda baca di baris ini")
 
 
 # ---------------------------------------------------------------------------
@@ -603,11 +703,21 @@ class Lingkungan:
             return self.induk.cari(nama)
         return None
 
+    def semua_nama(self):
+        nama = set(self.variabel)
+        if self.induk is not None:
+            nama |= self.induk.semua_nama()
+        return nama
+
     def tetapkan(self, nama, nilai, baris, amanah=False):
         ada = self.cari(nama)
         if ada is not None and ada[1]:
             raise GalatTheOnes(
-                f"'{nama}' adalah amanah dan tidak boleh diubah", baris)
+                f"'{nama}' adalah amanah dan tidak boleh diubah", baris,
+                inggris=f"'{nama}' is an amanah (trust) and cannot "
+                        "be changed",
+                petunjuk="Kalau memang harus berubah, pakai variabel "
+                         "biasa tanpa kata 'amanah'")
         if amanah and nama in self.variabel:
             raise GalatTheOnes(f"'{nama}' sudah dideklarasikan", baris)
         self.variabel[nama] = (nilai, amanah)
@@ -704,6 +814,47 @@ class Interpreter:
             _, _, nama, expr = node
             env.tetapkan(nama, self.nilai_expr(expr, env), baris)
             return
+        if jenis == "tugas_indeks":
+            _, _, nama, kunci_expr, expr = node
+            ada = env.cari(nama)
+            if ada is None:
+                raise GalatTheOnes(
+                    f"Variabel '{nama}' belum dideklarasikan", baris,
+                    inggris=f"Variable '{nama}' is not declared yet",
+                    petunjuk=f"Buat dulu, mis. {nama} = {{}} untuk kamus "
+                             f"atau {nama} = [] untuk daftar")
+            wadah, adalah_amanah = ada
+            if adalah_amanah:
+                raise GalatTheOnes(
+                    f"'{nama}' adalah amanah dan isinya tidak boleh diubah",
+                    baris,
+                    inggris=f"'{nama}' is an amanah (trust) and cannot "
+                            "be changed")
+            kunci = self.nilai_expr(kunci_expr, env)
+            nilai = self.nilai_expr(expr, env)
+            if isinstance(wadah.isi, dict):
+                if not isinstance(kunci.isi, (str, int, float, bool)):
+                    raise GalatTheOnes(
+                        "Kunci kamus harus teks atau angka", baris)
+                wadah.isi[kunci.isi] = nilai
+                wadah.haram = wadah.haram or nilai.haram or kunci.haram
+                return
+            if isinstance(wadah.isi, list):
+                if not isinstance(kunci.isi, (int, float)):
+                    raise GalatTheOnes("Indeks daftar harus angka", baris)
+                try:
+                    wadah.isi[int(kunci.isi)] = nilai
+                except IndexError:
+                    raise GalatTheOnes(
+                        "Indeks di luar jangkauan daftar", baris,
+                        petunjuk="Pakai tambah(daftar, nilai) untuk "
+                                 "menambah di akhir")
+                wadah.haram = wadah.haram or nilai.haram
+                return
+            raise GalatTheOnes(
+                f"'{nama}' bukan kamus/daftar, tidak bisa diisi per kunci",
+                baris)
+            return
         if jenis == "amanah":
             _, _, nama, expr, wajib_halal = node
             nilai = self.nilai_expr(expr, env)
@@ -751,9 +902,22 @@ class Interpreter:
         if jenis == "ulangi_dalam":
             _, _, nama, daftar_expr, blok = node
             daftar = self.nilai_expr(daftar_expr, env)
-            if not isinstance(daftar.isi, list):
-                raise GalatTheOnes("'ulangi ... dalam ...' membutuhkan daftar", baris)
-            for elemen in daftar.isi:
+            if isinstance(daftar.isi, list):
+                elemen_list = daftar.isi
+            elif isinstance(daftar.isi, dict):
+                # Iterasi kamus menghasilkan kunci-kuncinya.
+                elemen_list = [Nilai(k, haram=daftar.haram)
+                               for k in daftar.isi]
+            elif isinstance(daftar.isi, str):
+                elemen_list = [Nilai(h, haram=daftar.haram)
+                               for h in daftar.isi]
+            else:
+                raise GalatTheOnes(
+                    "'untuk setiap ... dalam ...' membutuhkan "
+                    "daftar, kamus, atau teks", baris,
+                    inggris="'untuk setiap ... dalam ...' (for each) "
+                            "needs a list, dictionary, or text")
+            for elemen in elemen_list:
                 env.tetapkan(nama, elemen, baris)
                 try:
                     self.eksekusi_blok(blok, env)
@@ -793,17 +957,38 @@ class Interpreter:
         if jenis == "daftar":
             elemen = [self.nilai_expr(e, env) for e in node[2]]
             return Nilai(elemen, haram=_gabung_haram(*elemen))
+        if jenis == "kamus":
+            isi = {}
+            haram = False
+            for kunci_node, nilai_node in node[2]:
+                kunci = self.nilai_expr(kunci_node, env)
+                if not isinstance(kunci.isi, (str, int, float, bool)):
+                    raise GalatTheOnes(
+                        "Kunci kamus harus teks atau angka", baris,
+                        inggris="Dictionary keys must be text or numbers")
+                nilai = self.nilai_expr(nilai_node, env)
+                isi[kunci.isi] = nilai
+                haram = haram or kunci.haram or nilai.haram
+            return Nilai(isi, haram=haram)
         if jenis == "nama":
             nama = node[2]
             ada = env.cari(nama)
             if ada is None:
-                raise GalatTheOnes(f"Variabel '{nama}' belum dideklarasikan", baris)
+                mirip = difflib.get_close_matches(
+                    nama, sorted(env.semua_nama()), n=1, cutoff=0.6)
+                petunjuk = (f"Maksudmu '{mirip[0]}'? Periksa ejaannya"
+                            if mirip else
+                            f"Buat dulu variabelnya, mis. {nama} = ...")
+                raise GalatTheOnes(
+                    f"Variabel '{nama}' belum dideklarasikan", baris,
+                    inggris=f"Variable '{nama}' is not declared yet",
+                    petunjuk=petunjuk)
             return ada[0]
         if jenis == "tidak":
             return Nilai(not kebenaran(self.nilai_expr(node[2], env)))
         if jenis == "negatif":
             nilai = self.nilai_expr(node[2], env)
-            if not isinstance(nilai.isi, (int, float)):
+            if not isinstance(nilai.isi, (int, float, Fraction)):
                 raise GalatTheOnes("Tanda '-' hanya untuk angka", baris)
             return Nilai(-nilai.isi, haram=nilai.haram)
         if jenis == "dan":
@@ -840,14 +1025,40 @@ class Interpreter:
             _, _, wadah_node, indeks_node = node
             wadah = self.nilai_expr(wadah_node, env)
             indeks = self.nilai_expr(indeks_node, env)
+            if isinstance(wadah.isi, dict):
+                if indeks.isi not in wadah.isi:
+                    mirip = []
+                    if isinstance(indeks.isi, str):
+                        mirip = difflib.get_close_matches(
+                            indeks.isi,
+                            [k for k in wadah.isi if isinstance(k, str)],
+                            n=1, cutoff=0.6)
+                    raise GalatTheOnes(
+                        f"Kunci {indeks.isi!r} tidak ada di kamus ini",
+                        baris,
+                        inggris=f"Key {indeks.isi!r} is not in this "
+                                "dictionary",
+                        petunjuk=(f"Maksudmu kunci '{mirip[0]}'?"
+                                  if mirip else
+                                  "Periksa kunci yang ada dengan "
+                                  "kunci(kamus)"))
+                elemen = wadah.isi[indeks.isi]
+                return Nilai(elemen.isi,
+                             haram=elemen.haram or wadah.haram
+                             or indeks.haram)
             if not isinstance(wadah.isi, (list, str)):
-                raise GalatTheOnes("Hanya daftar/teks yang bisa diindeks", baris)
+                raise GalatTheOnes(
+                    "Hanya daftar/teks/kamus yang bisa diindeks", baris)
             if not isinstance(indeks.isi, (int, float)):
                 raise GalatTheOnes("Indeks harus angka", baris)
             try:
                 elemen = wadah.isi[int(indeks.isi)]
             except IndexError:
-                raise GalatTheOnes("Indeks di luar jangkauan", baris)
+                raise GalatTheOnes(
+                    "Indeks di luar jangkauan", baris,
+                    inggris="Index out of range",
+                    petunjuk="Indeks mulai dari 0; periksa panjang() "
+                             "daftar/teksnya")
             if isinstance(elemen, Nilai):
                 return Nilai(elemen.isi, haram=elemen.haram or wadah.haram)
             return Nilai(elemen, haram=wadah.haram)
@@ -868,16 +1079,36 @@ class Interpreter:
             return Nilai(format_nilai(kiri) + format_nilai(kanan), haram=haram)
         if op == "+" and isinstance(a, list) and isinstance(b, list):
             return Nilai(a + b, haram=haram)
-        if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
+        if not isinstance(a, (int, float, Fraction)) or \
+                not isinstance(b, (int, float, Fraction)):
             raise GalatTheOnes(
-                f"Operator '{op}' membutuhkan angka", baris)
+                f"Operator '{op}' membutuhkan angka", baris,
+                inggris=f"Operator '{op}' needs numbers")
         try:
-            hasil = {
-                "+": a + b, "-": a - b, "*": a * b,
-                "/": a / b, "//": a // b, "%": a % b,
-            }[op]
+            if op == "/" and isinstance(a, (int, Fraction)) and \
+                    isinstance(b, (int, Fraction)):
+                # Pembagian bilangan bulat/pecahan tetap EKSAK:
+                # 1/8 adalah pecahan 1/8, bukan 0.125 yang kira-kira.
+                # (Desimal hanya muncul bila salah satu operand desimal,
+                # atau lewat desimal(x) secara sadar.)
+                hasil = Fraction(a, b)
+            elif op == "+":
+                hasil = a + b
+            elif op == "-":
+                hasil = a - b
+            elif op == "*":
+                hasil = a * b
+            elif op == "/":
+                hasil = a / b
+            elif op == "//":
+                hasil = a // b
+            else:  # "%"
+                hasil = a % b
         except ZeroDivisionError:
-            raise GalatTheOnes("Pembagian dengan nol", baris)
+            raise GalatTheOnes(
+                "Pembagian dengan nol", baris,
+                inggris="Division by zero",
+                petunjuk="Periksa penyebutnya; nol tidak bisa jadi pembagi")
         return Nilai(hasil, haram=haram)
 
     # -- pemanggilan -----------------------------------------------------------
@@ -915,6 +1146,15 @@ class Interpreter:
             "rapikan": self.builtin_rapikan,
             "ganti": self.builtin_ganti,
             "mengandung": self.builtin_mengandung,
+            "kunci": self.builtin_kunci,
+            "ada_kunci": self.builtin_ada_kunci,
+            "pecahan": self.builtin_pecahan,
+            "pembilang": self.builtin_pembilang,
+            "penyebut": self.builtin_penyebut,
+            "desimal": self.builtin_desimal,
+            "hari_ini": self.builtin_hari_ini,
+            "nama_hari": self.builtin_nama_hari,
+            "format_tanggal": self.builtin_format_tanggal,
         }
         if nama in builtin:
             return builtin[nama](argumen, baris)
@@ -952,7 +1192,10 @@ class Interpreter:
                 raise GalatTheOnes(
                     "Data haram tidak boleh diucapkan. "
                     "Verifikasi dengan tabayyun() dan bersihkan dengan taubat() dulu",
-                    baris)
+                    baris,
+                    inggris="Unverified (haram) data may not be spoken; "
+                            "verify with tabayyun() and clean with "
+                            "taubat() first")
         print(" ".join(format_nilai(n) for n in argumen))
         return Nilai(None)
 
@@ -963,17 +1206,26 @@ class Interpreter:
             return Nilai(False)
         if nilai.isi is None:
             return Nilai(False)
-        if isinstance(nilai.isi, (str, list)) and len(nilai.isi) == 0:
+        if isinstance(nilai.isi, (str, list, dict)) and len(nilai.isi) == 0:
             return Nilai(False)
         return Nilai(True)
 
     def builtin_taubat(self, argumen, baris):
-        """Bersihkan data haram menjadi halal (sanitasi)."""
+        """Bersihkan data haram menjadi halal (sanitasi), termasuk
+        isi daftar/kamus di dalamnya."""
         nilai = self._satu_argumen("taubat", argumen, baris)
-        isi = nilai.isi
+        return Nilai(self._bersihkan(nilai.isi), haram=False)
+
+    def _bersihkan(self, isi):
         if isinstance(isi, str):
-            isi = re.sub(r"""[<>"'`]""", "", isi).strip()
-        return Nilai(isi, haram=False)
+            return re.sub(r"""[<>"'`]""", "", isi).strip()
+        if isinstance(isi, list):
+            return [Nilai(self._bersihkan(e.isi), haram=False)
+                    if isinstance(e, Nilai) else e for e in isi]
+        if isinstance(isi, dict):
+            return {k: Nilai(self._bersihkan(v.isi), haram=False)
+                    for k, v in isi.items()}
+        return isi
 
     def builtin_halal(self, argumen, baris):
         """Tandai data sebagai halal (sumber terpercaya)."""
@@ -987,8 +1239,9 @@ class Interpreter:
 
     def builtin_panjang(self, argumen, baris):
         nilai = self._satu_argumen("panjang", argumen, baris)
-        if not isinstance(nilai.isi, (str, list)):
-            raise GalatTheOnes("panjang() hanya untuk teks/daftar", baris)
+        if not isinstance(nilai.isi, (str, list, dict)):
+            raise GalatTheOnes("panjang() hanya untuk teks/daftar/kamus",
+                               baris)
         return Nilai(len(nilai.isi), haram=nilai.haram)
 
     def builtin_teks(self, argumen, baris):
@@ -997,6 +1250,12 @@ class Interpreter:
 
     def builtin_angka(self, argumen, baris):
         nilai = self._satu_argumen("angka", argumen, baris)
+        if isinstance(nilai.isi, Fraction):
+            # Pecahan utuh jadi bilangan bulat; selain itu tetap pecahan
+            # eksak (pakai desimal() bila memang ingin kira-kira).
+            hasil = (nilai.isi.numerator
+                     if nilai.isi.denominator == 1 else nilai.isi)
+            return Nilai(hasil, haram=nilai.haram)
         try:
             hasil = float(nilai.isi)
         except (TypeError, ValueError):
@@ -1130,7 +1389,128 @@ class Interpreter:
             return Nilai(bagian.isi in wadah.isi)
         if isinstance(wadah.isi, list):
             return Nilai(any(e.isi == bagian.isi for e in wadah.isi))
-        raise GalatTheOnes("mengandung() hanya untuk teks/daftar", baris)
+        if isinstance(wadah.isi, dict):
+            return Nilai(bagian.isi in wadah.isi)
+        raise GalatTheOnes("mengandung() hanya untuk teks/daftar/kamus",
+                           baris)
+
+    # -- kamus (v0.3) -----------------------------------------------------------
+    def _kamus(self, nama, nilai, baris):
+        if not isinstance(nilai.isi, dict):
+            raise GalatTheOnes(
+                f"{nama}() membutuhkan kamus, mis. {{\"nama\": \"Fatimah\"}}",
+                baris,
+                inggris=f"{nama}() needs a dictionary")
+        return nilai
+
+    def builtin_kunci(self, argumen, baris):
+        """kunci(kamus) -> daftar kunci kamus, sesuai urutan masuk."""
+        kamus = self._kamus("kunci",
+                            self._satu_argumen("kunci", argumen, baris),
+                            baris)
+        return Nilai([Nilai(k, haram=kamus.haram) for k in kamus.isi],
+                     haram=kamus.haram)
+
+    def builtin_ada_kunci(self, argumen, baris):
+        """ada_kunci(kamus, kunci) -> benar/salah."""
+        if len(argumen) != 2:
+            raise GalatTheOnes("ada_kunci() membutuhkan tepat 2 argumen",
+                               baris)
+        kamus = self._kamus("ada_kunci", argumen[0], baris)
+        return Nilai(argumen[1].isi in kamus.isi)
+
+    # -- pecahan eksak (v0.3) ---------------------------------------------------
+    def builtin_pecahan(self, argumen, baris):
+        """pecahan(pembilang, penyebut) -> pecahan eksak, mis. pecahan(1, 8)."""
+        if len(argumen) != 2:
+            raise GalatTheOnes(
+                "pecahan() membutuhkan pembilang dan penyebut, "
+                "mis. pecahan(1, 8)", baris)
+        pembilang, penyebut = argumen
+        if not isinstance(pembilang.isi, (int, Fraction)) or \
+                not isinstance(penyebut.isi, (int, Fraction)):
+            raise GalatTheOnes(
+                "pecahan() membutuhkan bilangan bulat", baris)
+        try:
+            hasil = Fraction(pembilang.isi, penyebut.isi)
+        except ZeroDivisionError:
+            raise GalatTheOnes(
+                "Penyebut pecahan tidak boleh nol", baris,
+                inggris="A fraction's denominator may not be zero")
+        return Nilai(hasil, haram=_gabung_haram(*argumen))
+
+    def _pecahan_dari(self, nama, nilai, baris):
+        if isinstance(nilai.isi, Fraction):
+            return nilai.isi
+        if isinstance(nilai.isi, int):
+            return Fraction(nilai.isi)
+        raise GalatTheOnes(f"{nama}() hanya untuk pecahan/bilangan bulat",
+                           baris)
+
+    def builtin_pembilang(self, argumen, baris):
+        nilai = self._satu_argumen("pembilang", argumen, baris)
+        return Nilai(self._pecahan_dari("pembilang", nilai, baris).numerator,
+                     haram=nilai.haram)
+
+    def builtin_penyebut(self, argumen, baris):
+        nilai = self._satu_argumen("penyebut", argumen, baris)
+        return Nilai(
+            self._pecahan_dari("penyebut", nilai, baris).denominator,
+            haram=nilai.haram)
+
+    def builtin_desimal(self, argumen, baris):
+        """desimal(x) -> bentuk desimal (kira-kira) dari pecahan/angka.
+        Sadar dan disengaja: eksak adalah bawaan, kira-kira pilihan."""
+        nilai = self._satu_argumen("desimal", argumen, baris)
+        if not isinstance(nilai.isi, (int, float, Fraction)):
+            raise GalatTheOnes("desimal() hanya untuk angka/pecahan", baris)
+        return Nilai(float(nilai.isi), haram=nilai.haram)
+
+    # -- tanggal & waktu (v0.3) ---------------------------------------------------
+    _NAMA_HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat",
+                  "Sabtu", "Minggu"]
+    _NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni",
+                   "Juli", "Agustus", "September", "Oktober", "November",
+                   "Desember"]
+
+    def builtin_hari_ini(self, argumen, baris):
+        """hari_ini() -> tanggal hari ini sebagai teks 'YYYY-MM-DD'."""
+        if argumen:
+            raise GalatTheOnes("hari_ini() tidak membutuhkan argumen", baris)
+        return Nilai(datetime.date.today().isoformat())
+
+    def builtin_nama_hari(self, argumen, baris):
+        """nama_hari() -> nama hari ini; nama_hari('YYYY-MM-DD') untuk
+        tanggal tertentu."""
+        if len(argumen) > 1:
+            raise GalatTheOnes("nama_hari() membutuhkan 0 atau 1 argumen",
+                               baris)
+        tanggal = (self._tanggal_dari(argumen[0], baris) if argumen
+                   else datetime.date.today())
+        haram = argumen[0].haram if argumen else False
+        return Nilai(self._NAMA_HARI[tanggal.weekday()], haram=haram)
+
+    def builtin_format_tanggal(self, argumen, baris):
+        """format_tanggal('YYYY-MM-DD') -> '11 Desember 2026'."""
+        nilai = self._satu_argumen("format_tanggal", argumen, baris)
+        tanggal = self._tanggal_dari(nilai, baris)
+        return Nilai(
+            f"{tanggal.day} {self._NAMA_BULAN[tanggal.month - 1]} "
+            f"{tanggal.year}", haram=nilai.haram)
+
+    def _tanggal_dari(self, nilai, baris):
+        if not isinstance(nilai.isi, str):
+            raise GalatTheOnes(
+                "Tanggal harus teks 'YYYY-MM-DD', mis. \"2026-12-11\"",
+                baris)
+        try:
+            return datetime.date.fromisoformat(nilai.isi.strip())
+        except ValueError:
+            raise GalatTheOnes(
+                f"Tanggal {nilai.isi!r} tidak dikenal", baris,
+                inggris=f"Unrecognised date {nilai.isi!r}",
+                petunjuk="Tulis tanggal sebagai \"YYYY-MM-DD\", "
+                         "mis. \"2026-12-11\"")
 
     def builtin_hisab_catat(self, argumen, baris):
         if len(argumen) != 1:

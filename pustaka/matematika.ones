@@ -1,0 +1,49 @@
+bismillah
+niat: "pustaka matematika THE ONES: faktorial, prima, fpb, kpk"
+
+tafsir: Pakai dengan: impor "../pustaka/matematika.ones"
+tafsir: (jalur relatif terhadap program yang mengimpor).
+surah Matematika:
+    ayat mutlak(x):
+        jika x < 0 maka:
+            kembali 0 - x
+        kembali x
+
+    ayat pangkat(a, b):
+        tafsir: a pangkat b, b bilangan bulat >= 0.
+        hasil = 1
+        ulangi b kali:
+            hasil = hasil * a
+        kembali hasil
+
+    ayat faktorial(n):
+        jika n <= 1 maka:
+            kembali 1
+        kembali n * faktorial(n - 1)
+
+    ayat prima(n):
+        tafsir: benar bila n bilangan prima.
+        jika n < 2 maka:
+            kembali salah
+        pembagi = 2
+        ulangi selama pembagi * pembagi <= n:
+            jika n % pembagi == 0 maka:
+                kembali salah
+            pembagi = pembagi + 1
+        kembali benar
+
+    ayat fpb(a, b):
+        tafsir: faktor persekutuan terbesar (algoritma Euclid).
+        a = mutlak(a)
+        b = mutlak(b)
+        ulangi selama b != 0:
+            sisa = a % b
+            a = b
+            b = sisa
+        kembali a
+
+    ayat kpk(a, b):
+        tafsir: kelipatan persekutuan terkecil.
+        jika a == 0 atau b == 0 maka:
+            kembali 0
+        kembali mutlak(a * b) / fpb(a, b)

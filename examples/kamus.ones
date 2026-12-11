@@ -1,0 +1,22 @@
+bismillah
+niat: "belajar kamus: data berpasangan kunci dan nilai"
+
+tafsir: Kamus menyimpan pasangan kunci -> nilai, seperti
+tafsir: catatan rapi: nama, umur, kota. Di sini kamus juga
+tafsir: menjadi hasil hitung waris dari pustaka.
+surah BelajarKamus:
+    impor "../pustaka/waris.ones"
+
+    ayat utama:
+        orang = {"nama": "Fatimah", "umur": 10, "kota": "Jakarta"}
+        ucap(orang["nama"] + " tinggal di " + orang["kota"])
+        orang["hafalan"] = 7
+        ucap("Kunci kamus: " + teks(kunci(orang)))
+        untuk setiap k dalam orang:
+            ucap(k + " = " + teks(orang[k]))
+
+        bagian = hitung_waris(120000000, benar, salah, benar, salah, 1, 0)
+        ucap("Bagian istri: Rp" + teks(bagian["istri"]))
+        ucap("Bagian ibu: Rp" + teks(bagian["ibu"]))
+        ucap("Bagian anak laki-laki: Rp" + teks(bagian["anak_laki"]))
+        hisab.catat("kamus dan waris pustaka berjalan")

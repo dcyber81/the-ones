@@ -1,0 +1,31 @@
+bismillah
+niat: "pustaka zakat THE ONES: hitung zakat dengan pecahan eksak"
+
+tafsir: Pakai dengan: impor "../pustaka/zakat.ones"
+tafsir: Perhitungan sederhana untuk belajar dan perkiraan.
+tafsir: Untuk kewajiban sungguhan, tanyakan kepada ulama/amil setempat.
+surah Zakat:
+    ayat nisab_mal(harga_emas_per_gram):
+        tafsir: Nisab zakat mal = 85 gram emas.
+        kembali 85 * harga_emas_per_gram
+
+    ayat zakat_mal(harta, harga_emas_per_gram):
+        tafsir: 2,5% (1/40) dari harta bila mencapai nisab dan haul;
+        tafsir: 0 bila di bawah nisab. Hasil pecahan eksak.
+        jika harta < nisab_mal(harga_emas_per_gram) maka:
+            kembali 0
+        kembali harta * pecahan(1, 40)
+
+    ayat zakat_pertanian(hasil_kg, diairi_sendiri):
+        tafsir: Nisab 5 wasaq = 653 kg. Tadah hujan/sungai: 10% (1/10).
+        tafsir: Diairi sendiri dengan biaya: 5% (1/20).
+        jika hasil_kg < 653 maka:
+            kembali 0
+        jika diairi_sendiri maka:
+            kembali hasil_kg * pecahan(1, 20)
+        kembali hasil_kg * pecahan(1, 10)
+
+    ayat zakat_fitrah(jiwa, harga_beras_per_kg):
+        tafsir: 2,5 kg makanan pokok per jiwa, diuangkan dengan
+        tafsir: harga beras per kg.
+        kembali jiwa * pecahan(5, 2) * harga_beras_per_kg

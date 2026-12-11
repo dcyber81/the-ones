@@ -1,0 +1,21 @@
+bismillah
+niat: "menghitung zakat dengan pustaka zakat dan pecahan eksak"
+
+tafsir: Harta Rp100.000.000, harga emas Rp1.000.000/gram.
+tafsir: Nisab = 85 gram emas = Rp85.000.000, harta melewatinya,
+tafsir: zakat mal = 1/40 harta, persis tanpa pembulatan.
+surah ZakatSaya:
+    impor "../pustaka/zakat.ones"
+
+    ayat utama:
+        amanah harta = 100000000
+        amanah harga_emas = 1000000
+        ucap("Nisab zakat mal: Rp" + teks(nisab_mal(harga_emas)))
+        ucap("Zakat mal: Rp" + teks(zakat_mal(harta, harga_emas)))
+        ucap("Zakat pertanian 1000 kg tadah hujan: "
+             + teks(zakat_pertanian(1000, salah)) + " kg")
+        ucap("Zakat pertanian 1000 kg diairi sendiri: "
+             + teks(zakat_pertanian(1000, benar)) + " kg")
+        ucap("Zakat fitrah 4 jiwa: Rp"
+             + teks(zakat_fitrah(4, 15000)))
+        hisab.catat("zakat dihitung dengan pecahan eksak")
