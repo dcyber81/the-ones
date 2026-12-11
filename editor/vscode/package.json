@@ -6,6 +6,26 @@
         "Programming Languages"
     ],
     "contributes": {
+        "configuration": {
+            "properties": {
+                "theones.lsp.enabled": {
+                    "default": true,
+                    "description": "Aktifkan server LSP THE ONES (diagnostik analisis statis, hover, completion). Bila mati, hanya penyorotan sintaks yang bekerja.",
+                    "type": "boolean"
+                },
+                "theones.lsp.pythonPath": {
+                    "default": "python3",
+                    "description": "Perintah Python 3 untuk menjalankan editor/lsp.py.",
+                    "type": "string"
+                },
+                "theones.lsp.serverPath": {
+                    "default": "",
+                    "description": "Jalur eksplisit ke editor/lsp.py dari repo THE ONES. Kosongkan untuk pencarian otomatis (../lsp.py relatif ke ekstensi, lalu editor/lsp.py di folder workspace).",
+                    "type": "string"
+                }
+            },
+            "title": "THE ONES"
+        },
         "grammars": [
             {
                 "language": "theones",
@@ -27,7 +47,7 @@
             }
         ]
     },
-    "description": "Penyorotan sintaks untuk bahasa pemrograman THE ONES (.ones) — bahasa berdasarkan Al-Qur'an, gagasan Miftahul Amin.",
+    "description": "Penyorotan sintaks + LSP (diagnostik, hover, completion) untuk bahasa pemrograman THE ONES (.ones) — bahasa berdasarkan Al-Qur'an, gagasan Miftahul Amin.",
     "displayName": "THE ONES",
     "engines": {
         "vscode": "^1.75.0"
@@ -38,7 +58,8 @@
         "bahasa pemrograman"
     ],
     "license": "SEE LICENSE IN ../../LICENSE",
+    "main": "./extension.js",
     "name": "theones",
     "publisher": "the-ones",
-    "version": "0.1.0"
+    "version": "0.2.0"
 }

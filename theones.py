@@ -1907,6 +1907,20 @@ def main(argv):
     if argv[1] in ("-v", "--version"):
         print(f"THE ONES v{VERSI}")
         return 0
+    if argv[1] == "--tafsir":
+        # Jelaskan program tanpa menjalankannya (alat/tafsir.py).
+        if len(argv) < 3:
+            print("Penggunaan: python3 theones.py --tafsir "
+                  "program.ones", file=sys.stderr)
+            return 2
+        import importlib.util
+        jalur_tafsir = Path(__file__).resolve().parent / "alat" \
+            / "tafsir.py"
+        spec = importlib.util.spec_from_file_location(
+            "theones_tafsir", jalur_tafsir)
+        modul = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modul)
+        return modul.main(["tafsir.py", argv[2]])
     try:
         with open(argv[1], encoding="utf-8") as berkas:
             sumber = berkas.read()

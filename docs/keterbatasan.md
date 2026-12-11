@@ -21,14 +21,23 @@ Sebagian sudah dijawab, sebagian masih benar:
   (±98 KB, shebang, tanpa impor repo, stdlib saja) yang bisa
   disalin sendirian ke mesin lain dan tetap mengompilasi +
   menjalankan program subset. Itu kemandirian **distribusi**.
-- **Masih:** berkas mandiri itu tetap menanam runtime bootstrap
-  `theones.py`, jadi mesin tujuan masih butuh **Python 3**.
-  Belum ada kompilasi ke **kode mesin native**; bytecode `.tbc`
-  masih teks dan ditafsirkan VM THE ONES di atas Python (dua lapis).
-  Kemandirian **runtime** belum tercapai. Jalan keluarnya tertulis
-  di `docs/self-hosting.md` dan `sistem/vm-standalone/README.md`:
-  porting VM ke C/Rust jadi biner native, atau compiler
-  THE ONES → native, sampai `theones.py` pensiun jadi arsip.
+- **Langkah native pertama sudah ada:** `sistem/ke-c/` mengompilasi
+  subset `.ones` → C99 → biner native (`cc`), terbukti pada
+  `sapa.ones`, `refrain.ones`, dan `waris-mini.ones`: biner ELF
+  hanya bergantung pada libc, **tanpa Python saat runtime**, dan
+  keluarannya identik dengan interpreter (selain sufiks
+  waktu/hash hisab). Angka di biner adalah pecahan eksak
+  (`struct Pecahan`), jadi 1/8 tetap eksak di kode mesin.
+- **Masih:** subset itu kecil dan disengaja (satu `ayat utama`,
+  tanpa kamus/kelas/impor/closure/jaringan/berkas; teks statis;
+  hisab native tanpa rantai hash; batas di
+  `sistem/ke-c/README.md`). Di luar subset, program tetap butuh
+  runtime bootstrap `theones.py` (**Python 3**), dan compiler-nya
+  sendiri masih berjalan di atas Python. Kemandirian runtime
+  **penuh** belum tercapai; yang tercapai adalah bukti jalur
+  keluarnya. Jalan lanjutannya: perluas subset compiler ke-C
+  (atau porting VM ke C/Rust) sampai `theones.py` pensiun jadi
+  arsip.
 
 ### Belum ada tooling developer lengkap
 
@@ -49,10 +58,27 @@ Sudah dibangun (semua dengan tes):
 - **Syntax highlighting VS Code** — `editor/vscode/`: grammar
   TextMate + language configuration. Belum di Marketplace;
   pasang manual sesuai `editor/vscode/README.md`.
+- **Mode `--tafsir`** — `python3 theones.py --tafsir program.ones`
+  (`alat/tafsir.py`): menjelaskan niat, amanah, gerbang
+  tabayyun/taubat, titik hisab, perulangan, dan ayat program
+  dalam bahasa Indonesia sederhana, **tanpa menjalankannya**.
+  Batasnya: penjelasan struktur AST, bukan bukti program benar.
+- **Debugger** — `alat/debug.py`: breakpoint per baris, langkah,
+  jalan, intip variabel beserta label halal/haram dan amanah;
+  perintah dari stdin sehingga bisa di-script untuk tes.
+  Batasnya: debugger baris-pernyataan di runtime bootstrap,
+  bukan debugger biner/DAP.
+- **Language server (LSP)** — `editor/lsp.py`: server stdio
+  JSON-RPC (diagnostik dari `alat/analisis.py`, hover kata kunci,
+  completion kata kunci/builtin), dihubungkan ke ekstensi VS Code
+  oleh `editor/vscode/extension.js` tanpa dependensi npm.
+  Batasnya: belum diuji di VS Code sungguhan (tidak ada GUI di
+  lingkungan pengembangan kami), belum di Marketplace, dan
+  fiturnya diagnostik/hover/completion saja — belum
+  go-to-definition/rename/format-on-save.
 
-Yang masih belum ada: debugger, language server (LSP), mode
-`--tafsir` (jelaskan program), dan paket instalasi resmi
-(pip/Homebrew/apt).
+Yang masih belum ada: paket instalasi resmi (pip/Homebrew/apt)
+dan publikasi Marketplace.
 
 ### Keterbatasan fitur bahasa lanjutan
 
@@ -117,21 +143,28 @@ perkara sungguhan: konsultasikan kepada ulama/ahli faraidh.
 
 ## 3. Kematangan komunitas & dokumentasi operasional
 
-Masih awal, itu fakta: repo baru, kontributor sedikit, belum ada
-pengguna produksi yang diketahui, belum ada panduan troubleshooting
-lengkap, standar rilis, atau pengujian lintas platform yang luas
-(tes berjalan di Linux/Python 3; Windows/macOS belum diverifikasi
-rutin). Yang sudah ada: README, SPEC, tutorial belajar,
-CONTRIBUTING, CHANGELOG, template issue, dokumen bukti dan
-keterbatasan ini. Sisanya tumbuh bersama komunitas — atau tidak
-tumbuh; itu belum terbukti juga.
+Masih awal, itu fakta — dan ini bagian yang **tidak bisa
+diselesaikan dengan kode**: repo berumur hitungan hari, commit
+masih belasan, star/fork masih nol atau nyaris nol, kontributor
+sedikit, belum ada pengguna produksi yang diketahui. Komponen
+vault kripto dan kalkulator fikih tetap model eksperimental:
+kehati-hatian tinggi, bukan untuk dana atau keputusan hukum
+nyata, sampai ada audit independen dan pemakaian dunia nyata
+yang teruji. Belum ada panduan troubleshooting lengkap, standar
+rilis, atau pengujian lintas platform yang luas (tes berjalan di
+Linux/Python 3; Windows/macOS belum diverifikasi rutin). Yang
+sudah ada: README, SPEC, tutorial belajar, CONTRIBUTING,
+CHANGELOG, template issue, dokumen bukti dan keterbatasan ini.
+Kematangan ekosistem hanya tumbuh bersama waktu dan komunitas —
+atau tidak tumbuh; itu belum terbukti juga, dan kami tidak
+mengklaim sebaliknya.
 
 ## Ringkasan timbangan
 
 | Kritik | Status |
 |---|---|
-| Bootstrap Python | Distribusi mandiri satu berkas; runtime masih Python, native belum |
-| Tooling (REPL/formatter/analisis/highlighting) | Sudah dibangun + dites; LSP/debugger/Marketplace belum |
+| Bootstrap Python | Distribusi mandiri satu berkas + compiler subset ke C/biner native terbukti; bahasa penuh masih butuh Python |
+| Tooling (REPL/formatter/analisis/highlighting) | Sudah dibangun + dites, ditambah `--tafsir`, debugger, LSP; Marketplace/paket instalasi belum |
 | Kalender Hijriah | Sudah (tabular; bukan penentu rukyat) |
 | Waris 'aul/radd/saudara | Sudah (penyederhanaan + ikhtilaf dicatat; bukan fatwa) |
 | Transpiler Solidity | Bukan jalur utama; EVM langsung sudah ada |
