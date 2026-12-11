@@ -2506,6 +2506,10 @@ def main(argv):
         print(f"Galat: tidak bisa membaca {argv[1]}: {galat.strerror}",
               file=sys.stderr)
         return 1
+    except UnicodeDecodeError:
+        print(f"Galat: {argv[1]} bukan teks UTF-8 yang sah",
+              file=sys.stderr)
+        return 1
     # Rekursi ayat THE ONES adalah rekursi Python di runtime bootstrap
     # ini; interpreter self-host (selfhost/theones.ones) menumpuknya
     # berlapis-lapis. Beri ruang yang lapang: batas rekursi besar dan

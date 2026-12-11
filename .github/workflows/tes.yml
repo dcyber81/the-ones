@@ -35,3 +35,8 @@ jobs:
         run: |
           python3 alat/analisis.py examples/sapa.ones
           python3 alat/analisis.py examples/waris.ones
+
+      # Dokumentasi tidak boleh mengklaim yang tidak ada di kode:
+      # versi, jalur Struktur repo/roadmap, tautan, kata kunci SPEC.
+      - name: Konsistensi dokumentasi
+        run: python3 alat/cek_docs.py

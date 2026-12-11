@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 hisab.log
+program-native
+program-native.c

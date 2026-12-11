@@ -295,6 +295,10 @@ def main(argv):
         print(f"Galat: tidak bisa membaca {argv[1]}: "
               f"{galat.strerror}", file=sys.stderr)
         return 1
+    except UnicodeDecodeError:
+        print(f"Galat: {argv[1]} bukan teks UTF-8 yang sah",
+              file=sys.stderr)
+        return 1
     try:
         print(jelaskan(sumber, argv[1]))
     except GalatTheOnes as galat:

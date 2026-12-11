@@ -473,6 +473,11 @@ def main(argv):
                   file=sys.stderr)
             ada_temuan = True
             continue
+        except UnicodeDecodeError:
+            print(f"Galat: {berkas} bukan teks UTF-8 yang sah",
+                  file=sys.stderr)
+            ada_temuan = True
+            continue
         temuan = analisis_sumber(sumber, str(berkas))
         if temuan:
             ada_temuan = True
